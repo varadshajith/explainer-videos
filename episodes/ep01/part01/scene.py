@@ -3,7 +3,7 @@
 import numpy as np
 from manim import (
     DOWN, LEFT, RIGHT, UP, Arc, ArcBetweenPoints, Arrow, Circle, Create, Dot, FadeIn, FadeOut, Indicate,
-    Line, MoveAlongPath, Rectangle, ReplacementTransform, Rotate, RoundedRectangle,
+    Line, MoveAlongPath, Rectangle, ReplacementTransform, Restore, Rotate, RoundedRectangle,
     Succession, Text, VGroup, VMobject, ValueTracker, always_redraw, linear,
 )
 
@@ -459,11 +459,13 @@ class Part(EpisodeScene):
             mono("California", PURPLE, 19).move_to([-4.13, 2.77, 0]),
             mono("Mumbai", PURPLE, 19).move_to([0.52, 1.36, 0]),
         )
+        self.distance_stage = (self.you, self.riya, self.pipe, self.db, self.db_edge)
+        for mob in self.distance_stage:
+            mob.save_state()
         self.seq([
             (lambda: [FadeOut(self.id_key), FadeOut(self.seen), FadeOut(self.riya_first),
-                      FadeOut(self.saved_message), self.you.animate.set_opacity(0.22),
-                      self.riya.animate.set_opacity(0.22), self.pipe.animate.set_opacity(0.2),
-                      self.db.animate.set_opacity(0.25), self.db_edge.animate.set_opacity(0.2)], 0.47),
+                      FadeOut(self.saved_message)]
+                     + [mob.animate.fade(0.75) for mob in self.distance_stage], 0.47),
             (lambda: [FadeIn(self.cousin, shift=RIGHT * 0.15), FadeIn(self.cities)], 0.61),
         ])
 
@@ -523,8 +525,7 @@ class Part(EpisodeScene):
             (lambda: [FadeOut(self.cousin), FadeOut(self.cities), FadeOut(self.long_path),
                       FadeOut(self.distance), FadeOut(self.remote_track), FadeOut(self.remote_segments),
                       FadeOut(self.remote_clock)], 0.56),
-            (lambda: [mob.animate.set_opacity(1) for mob in
-                      (self.you, self.riya, self.db, self.db_edge, self.pipe)] + [Create(self.poll_edge)], 0.63),
+            (lambda: [Restore(mob) for mob in self.distance_stage] + [Create(self.poll_edge)], 0.63),
             (lambda: Indicate(self.riya[0], color=YELLOW, scale_factor=1.08), 0.62),
         ])
 
