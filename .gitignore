@@ -1,0 +1,12 @@
+# build outputs (made by kit/voice.py, Manim and render/)
+media/
+audio/
+out/
+narration.wav
+durations.json
+subs.json
+subtitles.srt
+*.mp4
+__pycache__/
+.venv/
+.ruff_cache/

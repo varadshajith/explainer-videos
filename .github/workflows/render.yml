@@ -1,0 +1,103 @@
+# On merge to main: render each changed part at 1080p30 and attach it to the
+# episode's GitHub Release (tag ep01, ep02, ...). When every part of an
+# episode has a video, join them into epNN_full.mp4 + epNN_full.srt.
+# Run it by hand (Actions -> render -> Run workflow) to re-render one part.
+name: render
+on:
+  push:
+    branches: [main]
+    paths: ["episodes/**"]
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "Part to re-render, e.g. episodes/ep01/part02"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+      episodes: ${{ steps.p.outputs.episodes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - id: p
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            part="${{ inputs.part }}"
+            [[ "$part" =~ ^episodes/ep[0-9]{2}/part[0-9]{2}$ ]] && [ -d "$part" ] || { echo "bad part: $part"; exit 1; }
+            parts="[\"$part\"]"
+          else
+            parts=$(python render/changed_parts.py "${{ github.event.before }}" "${{ github.sha }}")
+          fi
+          episodes=$(python -c "import json,sys; p=json.loads(sys.argv[1]); print(json.dumps(sorted({x.split('/')[1] for x in p})))" "$parts")
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+          echo "episodes=$episodes" >> "$GITHUB_OUTPUT"
+          echo "parts: $parts  episodes: $episodes"
+
+  render:
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Render 1080p
+        env:
+          KIT_STRICT: "1"
+        run: VOICE=~/piper/en_GB-cori-medium.onnx render/render_part.sh "${{ matrix.part }}" final
+      - name: Attach to the episode release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ep=$(echo "${{ matrix.part }}" | cut -d/ -f2)
+          gh release view "$ep" >/dev/null 2>&1 || \
+            gh release create "$ep" --title "Episode ${ep#ep}" --notes "Rendered parts of $ep." --target "${{ github.sha }}" || \
+            gh release view "$ep" >/dev/null
+          gh release upload "$ep" out/*.mp4 out/*.srt --clobber
+
+  join:
+    needs: [plan, render]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ep: ${{ fromJSON(needs.plan.outputs.episodes) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Join parts when all are rendered
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          ep="${{ matrix.ep }}"
+          mkdir -p out
+          gh release download "$ep" --dir out --pattern "${ep}_part*"
+          set +e
+          python -m kit.join "episodes/$ep" out
+          code=$?
+          set -e
+          if [ $code -eq 0 ]; then
+            gh release upload "$ep" "out/${ep}_full.mp4" "out/${ep}_full.srt" --clobber
+          elif [ $code -ne 2 ]; then
+            exit $code
+          fi
