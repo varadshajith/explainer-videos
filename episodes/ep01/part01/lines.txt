@@ -1,0 +1,44 @@
+You type hi and hit send. A moment later, it shows up on Riya's phone. || You type "hi" and hit send. A moment later, it's on Riya's phone.
+By the end of this episode, Pigeon will handle ten thousand people. But first, let's slow that moment down and see where the time goes.
+Episode one, part one. What happens when you hit send.
+Most people picture this. The phone sends the message, the server gets it. One step, done.
+But your phone doesn't even know where the server is. It only knows a name: pigeon dot app. || But your phone doesn't know where the server is. It only knows a name: pigeon.app
+So first it asks a DNS server: what's the address for pigeon dot app? The answer is a number, like a phone number for computers. || So it asks a DNS server for the address. pigeon.app → 13.234.10.7
+That lookup takes about twenty milliseconds. Your phone saves the answer, so next time it skips this step. || That lookup takes ~20 ms. The phone saves the answer, so next time it skips this.
+Now it has the address. But it can't just throw data at it. The internet loses packets all the time.
+So the phone and server first agree to talk. Phone says hello, server says hello back, phone says got it. That's the TCP handshake. || Phone: SYN. Server: SYN-ACK. Phone: ACK. That's the TCP handshake.
+Your phone is on four G. One trip to the server and back takes about forty milliseconds. That's called one round trip. || On 4G, one trip to the server and back takes ~40 ms. That's one round trip.
+Then one more round trip to set up encryption, so nobody on the cafe Wi-Fi can read your messages. That's TLS. || One more round trip to set up encryption. That's TLS, the S in HTTPS.
+Only now does the real message go out. Twenty, plus forty, plus forty. A hundred milliseconds gone, and nothing sent yet. || 20 + 40 + 40 = 100 ms gone, and nothing sent yet.
+Pause here. If every single message paid this price, what would you change? Think for a second.
+Right. Keep the connection open. Do the handshakes once, then send every message through the same pipe.
+Now let's open the request itself. It's just text. A method, a path, some headers, and a body. || The request is just text: method, path, headers, body.
+Post means, I'm sending you something. The path says where it goes: messages. || POST = "I'm sending you something". /messages = where it goes.
+The headers say who you are. A login token, so the server knows it's really you, not someone pretending. || Authorization: Bearer eyJhbGci... (a login token)
+And the body is the message itself. To Riya. Text, hi. || {"to": "riya", "text": "hi"}
+Inside the server, four things happen. First, it reads the request. One millisecond. || 1. Read the request: 1 ms
+Second, it checks your token. Is this really you? Two milliseconds. || 2. Check the token: 2 ms
+Third, it saves the message in the database. Ten milliseconds. The slow part, because the database waits for the disk before it says yes. || 3. Save to the database: 10 ms (it waits for the disk)
+Fourth, it builds the reply. Two hundred, okay. Two milliseconds. || 4. Reply "200 OK": 2 ms
+Fifteen milliseconds of work, plus one round trip of forty. Your send takes fifty five milliseconds. || 15 ms work + 40 ms trip = 55 ms
+The very first message, with DNS and handshakes, takes a hundred and fifty five. Every message after that, on the open connection, fifty five. || First message: 155 ms. Every one after: 55 ms.
+So most of the time isn't the server working. It's waiting on the network.
+But what if you're in a tunnel, and the reply never comes back?
+Your phone waits, gives up, and sends the message again. That's a retry.
+But maybe the first one did arrive. The server saved it, and only the reply got lost. Now Riya sees hi twice. || But maybe the first one arrived, and only the reply got lost. Now Riya sees "hi" twice.
+The fix. Your phone gives every message its own ID before sending. If the server sees the same ID twice, it saves nothing new and just says okay again. || Fix: every message gets an ID. Same ID twice → save once, reply OK again.
+That's called an idempotency key. Sending it twice has the same effect as sending it once. || That's an idempotency key: sending twice = sending once.
+Next case. Riya's cousin uses Pigeon from California. Your server is in Mumbai.
+Light in a cable takes time. One round trip from California to Mumbai is about two hundred and fifty milliseconds. || California ↔ Mumbai: ~250 ms per round trip
+So her first message costs three round trips plus DNS. Almost a full second. A faster server can't fix that. || 3 × 250 ms + DNS ≈ 0.8 s. A faster server can't fix that.
+Only putting servers closer to people fixes it. Keep that in mind. We'll come back to it.
+Now the other side. How does Riya's phone even know a message arrived?
+The simple way. Every four seconds, her phone asks the server, anything new for me? That's called polling. || Every 4 s: "anything new for me?" That's polling.
+Most answers are, nope, nothing. But each one still costs a request, a token check, and a database read.
+And Riya waits up to four seconds to see your hi. Two seconds on average. || Riya waits up to 4 s to see "hi". 2 s on average.
+That's the price of polling. It's simple, but it's slow for Riya, and it's mostly wasted work for the server.
+With ten friends, who cares? Ten phones, each asking every four seconds, is two and a half requests a second. || 10 phones ÷ 4 s = 2.5 requests / s
+Quick recap. One, DNS turns names into addresses. Two, handshakes cost round trips, so keep connections open.
+Three, most of the wait is the network, not the server. Four, give every message an ID, so retries are safe.
+Now Pigeon goes viral in your college. Two thousand users, every phone polling every four seconds. || 2,000 users ÷ 4 s = 500 requests / s
+That's five hundred requests a second, on one server. In part two, we'll see why it doesn't slow down gently. It falls off a cliff.
