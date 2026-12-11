@@ -1,0 +1,21 @@
+This is what it takes to run a chat app for a million people.
+By the end of this series, you'll be able to draw every box on this screen. Today, we build four of them.
+Part one. The first ten thousand users.
+You build a chat app called Pigeon. Your phone, the client, sends a request to a server: post this message.
+The server saves it in a database, and replies: two hundred, okay. Riya's phone asks for new messages, and gets yours. || The server saves it in a database, and replies "200 OK". Riya's phone asks for new messages, and gets yours.
+Ten friends use it. Five requests a second, twenty milliseconds each. Easy.
+Then Pigeon goes viral in your college. Two thousand users. Five hundred requests every second.
+But one server can only handle about three hundred. The rest wait in line. Wait time hits four seconds, and people leave.
+First fix: buy a bigger server. More cores, more memory. The line clears.
+But big machines get expensive fast, and there's always a biggest one. Worse, if that one machine dies, Pigeon dies with it.
+So instead, run three normal servers. But which one should your phone talk to?
+Put one box in front: a load balancer. It hands out requests in turn. One, two, three. One, two, three. That's called round robin.
+If a server crashes, the load balancer stops sending it work. Pigeon stays up.
+But there's a catch. You logged in on server one. Your next request lands on server two, and it has no idea who you are.
+So servers must not remember you. Keep logins in one shared store, and any server can answer anyone. These are stateless servers.
+Now ten thousand users. The servers are fine. But they all hit the same database, loading the same chats again and again.
+So keep hot data in memory. A cache. Ask the cache first.
+If it's there, that's a hit. About one millisecond. If not, it's a miss. Read the database, and keep a copy in the cache.
+Now nine out of ten reads never touch the database.
+But a cache can lie. Riya edits her message, and the cache still holds the old one.
+That's the stale data problem. And it's where part two begins.

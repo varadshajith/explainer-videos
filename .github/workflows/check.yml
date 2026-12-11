@@ -1,0 +1,59 @@
+# Every PR: static checks on all parts, then a 480p preview render of each
+# changed part with strict frame checks. The preview mp4s are attached to the
+# run (Summary page -> Artifacts) so you can watch them before merging.
+name: check
+on:
+  pull_request:
+    paths: ["episodes/**", "examples/**", "kit/**", "render/**", "requirements.txt", ".github/**"]
+
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Static checks (all parts)
+        run: |
+          parts=$(ls -d episodes/ep[0-9][0-9]/part[0-9][0-9] examples/part1 2>/dev/null || true)
+          python -m kit.check $parts
+      - id: p
+        name: Which parts changed
+        run: |
+          parts=$(python render/changed_parts.py "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" --with-example)
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+          echo "changed: $parts"
+
+  preview:
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Render 480p (strict checks)
+        env:
+          KIT_STRICT: "1"
+        run: VOICE=~/piper/en_GB-cori-medium.onnx render/render_part.sh "${{ matrix.part }}" preview
+      - name: Name
+        id: n
+        run: echo "name=$(echo '${{ matrix.part }}' | tr '/' '_')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: preview_${{ steps.n.outputs.name }}
+          path: out/
+          retention-days: 14
