@@ -1,0 +1,38 @@
+Last time, server two passed every health check. But one user's video upload made it slow, and round robin kept feeding it. || Server 2 passes health checks, but an upload made it slow.
+Episode one, part six. Slow requests, and smarter balancing. || Episode 1 · Part 6: Slow requests and smarter balancing
+Round robin has a hidden belief. It thinks every request costs the same. A poll, thirteen milliseconds. Fine.
+But a fifty megabyte video upload holds one worker for ten whole seconds. That's almost eight hundred polls in one request. || One 50 MB upload holds a worker for 10 s: almost 800 polls.
+Server two now has three free workers instead of four. Its capacity drops to about two twenty five a second. || Server 2: 3 free workers → ~225 req/s
+Round robin still sends it a third of everything. A hundred sixty seven a second, on two twenty five. Seventy four percent busy. || 167 ÷ 225 ≈ 74% busy → ~37 ms in line
+Then a second upload lands on server two. Now only two workers are free. About a hundred and fifty a second. || 2 uploads → ~150 req/s capacity
+A hundred sixty seven arriving, a hundred fifty leaving. Remember part two: above a hundred percent, the line grows forever.
+And servers one and three sit at fifty six percent, doing nothing about it.
+The fix: stop guessing, and count. The load balancer knows how many requests it has sent to each server that haven't come back yet. || The LB counts requests still open on each server.
+A normal server has about two open at any moment. Server two, with its stuck uploads and its line, has twelve. || normal: ~2 open · server 2: 12 open
+So send each new request to the server with the fewest open. That's called least connections.
+Server two gets almost nothing new until its line clears. It heals by itself.
+Notice we didn't measure the uploads at all. Counting open requests catches any kind of slowness, whatever the cause.
+What if servers are different sizes? Give the big one a weight. A sixteen core server gets four times the share. || Different sizes? Weights: a 16-core server gets weight 4.
+Now, a harder problem. At bigger scale, you run several load balancers, each making its own choices.
+A new server joins. It has zero open requests. Pause. With least connections, what do all three load balancers do?
+They all pick it. At the same moment. A flood of requests lands on the newest, coldest server. || All three pick the empty server at once. It gets flooded.
+That's called herding. Everyone chases the same best choice, so it stops being the best.
+The fix sounds too simple. Pick two servers at random, and send the request to the less busy one of those two. || Pick 2 servers at random. Send to the less busy of the two.
+That's called the power of two choices. Random spreads the load, and comparing two avoids the bad ones.
+And the math is surprising. Going from one random pick to two removes almost all of the imbalance. Three picks barely beats two. || 1 random pick: uneven · 2 picks: almost even · 3 picks: barely better
+It's also cheap. Each choice only looks at two numbers, not every server.
+One more trick. Don't let slow work share workers with fast work at all.
+Remember path routing from part four? Send uploads to their own small pool of servers. Polls never wait behind a video. || /upload → its own pool. Polls never wait behind a video.
+That's called a bulkhead, like the walls inside a ship. A flood in one room doesn't sink the whole ship.
+Now the last question. The load balancer itself. If it dies, every request dies with it. It's the new single point of failure.
+The usual fix: run two. One active, one standby. They share one floating address that can move between them. || Two load balancers share one floating address.
+The standby listens to the active one's heartbeat, once a second. I'm alive. I'm alive.
+Three missed heartbeats, and the standby takes the address. Phones keep using the same address. They never know. || 3 missed heartbeats → standby takes the address (~3 s).
+About three seconds of gap. And thanks to retries with IDs from part one, most users just see a short pause.
+On the cloud, a managed load balancer already does this for you. It's many machines behind one name.
+The cost of all this. Least connections needs the load balancer to keep count. A standby load balancer costs money while it sits idle.
+And a choice: smarter balancing needs better information, so the simplest setups still use round robin when all requests cost the same.
+Recap. One, round robin assumes equal requests. One slow request can drown a server.
+Two, least connections counts open requests and catches any slowness. Three, power of two choices avoids herding.
+Four, give slow work its own pool, and give the load balancer a standby.
+Now every request can land on any server. Your login goes to server one. Your next message goes to server two. And server two asks, who are you? That's part seven. || Part 7: Who are you? Logins across servers
