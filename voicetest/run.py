@@ -62,23 +62,32 @@ def _qwen(name):
 
 def qwen_custom():
     m = _qwen("Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice")
-    for spk in ["Ryan", "Aiden"]:
+    for spk in ["Serena", "Vivian"]:
         def say(text, spk=spk):
             wavs, sr = m.generate_custom_voice(text=text, language="English", speaker=spk,
-                                               instruct="Calm, clear teacher explaining an idea.")
+                                               instruct="Speak natural English like a calm, clear teacher explaining an idea.")
             return np.asarray(wavs[0], dtype=np.float32), sr
 
         yield spk, say
 
 
+FEMALE = {
+    "teacher-f": ("A warm, friendly young woman in her twenties explaining a technical idea "
+                  "to a friend. Clear, natural pace, light smile in the voice, gentle emphasis "
+                  "on numbers, no drama."),
+    "narrator-f": ("A confident female documentary narrator with a smooth, rich mid-range "
+                   "voice. Calm, steady pace, crisp diction, engaging but not theatrical."),
+}
+
+
 def qwen_design():
     m = _qwen("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign")
+    for name, desc in FEMALE.items():
+        def say(text, desc=desc):
+            wavs, sr = m.generate_voice_design(text=text, language="English", instruct=desc)
+            return np.asarray(wavs[0], dtype=np.float32), sr
 
-    def say(text):
-        wavs, sr = m.generate_voice_design(text=text, language="English", instruct=NARRATOR)
-        return np.asarray(wavs[0], dtype=np.float32), sr
-
-    yield "narrator", say
+        yield name, say
 
 
 ENGINES = {"piper": piper, "kokoro": kokoro, "qwen-custom": qwen_custom, "qwen-design": qwen_design}
