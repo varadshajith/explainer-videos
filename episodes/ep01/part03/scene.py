@@ -2,7 +2,7 @@ import numpy as np
 from manim import (
     DOWN, LEFT, RIGHT, UP, AnimationGroup, Arc, Arrow, Create, Dot,
     FadeIn, FadeOut, Flash, GrowFromCenter, GrowFromEdge, Indicate, LaggedStart, Line,
-    Rectangle, ReplacementTransform, RoundedRectangle, Succession, Text, Transform,
+    Rectangle, ReplacementTransform, RoundedRectangle, Text, Transform,
     ValueTracker, VGroup, VMobject, Write, linear,
 )
 
@@ -448,15 +448,20 @@ class Part(EpisodeScene):
         deploy = card("deploy", YELLOW, 17).move_to(point(-3.96, 0.2))
         time, timer = self.countdown(20, -1.68, lambda s: f"{s:02d} s")
         racks = self.machine[0]
-        self.seq([
+        lights = self.machine[1]
+        steps = [
             (lambda: FadeIn(deploy), 0.35),
             (lambda: deploy.animate.move_to(racks), 0.55),
-            (lambda: [FadeOut(deploy), FadeIn(timer), racks.animate.set_stroke(RED)], 0.35),
-            (lambda: [time.animate(rate_func=linear).set_value(0),
-                      Succession(racks.animate.set_stroke(DIM), racks.animate.set_stroke(RED),
-                                 racks.animate.set_stroke(DIM), racks.animate.set_stroke(RED))], 1.45),
-            (lambda: [FadeOut(timer), racks.animate.set_stroke(BLUE)], 0.45),
-        ])
+            (lambda: [FadeOut(deploy), FadeIn(timer), racks.animate.set_stroke(RED),
+                      lights.animate.set_color(RED)], 0.35),
+        ]
+        for remaining, color in ((15, DIM), (10, RED), (5, DIM), (0, RED)):
+            steps.append((lambda remaining=remaining, color=color: [
+                time.animate(rate_func=linear).set_value(remaining), racks.animate.set_stroke(color),
+            ], 0.45))
+        steps.append((lambda: [FadeOut(timer), racks.animate.set_stroke(BLUE),
+                              lights.animate.set_color(GREEN)], 0.45))
+        self.seq(steps)
 
     def b24(self):
         self.calculation = mono("20 s × 2/day × 365 days ≈ 4 hours/year", ORANGE, 23)
