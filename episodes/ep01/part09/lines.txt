@@ -1,0 +1,36 @@
+Last time, we caught the database spending most of its time giving the same answers, again and again. Ninety four percent busy. || The database is 94% busy, mostly repeating answers.
+What if we just remembered the answers?
+Episode one, part nine. Caching, and the math of hits. || Episode 1 · Part 9: Caching, and the math of hits
+A cache is a box of memory that holds recent answers. Usually it's a separate small machine, running something like Redis. || A cache: recent answers kept in memory (e.g. Redis).
+Every answer has a name, called a key. The newest messages in chat forty two live under the key chat forty two. || key "chat:42:latest" → the newest messages in chat 42
+Here's the flow. The server asks the cache first. If the answer is there, that's a hit. Half a millisecond. Done. || In cache → hit: ~0.5 ms
+If it's not there, that's a miss. The server reads the database, five milliseconds, then saves a copy in the cache for next time. || Not in cache → miss: read the database (~5 ms), save a copy.
+This pattern is called cache aside. The cache sits next to the database, and the server fills it as it goes. || This is called cache-aside.
+Now the math. What matters is the hit rate, the share of reads the cache can answer.
+Average read time is hits times half a millisecond, plus misses times five and a half. || avg = hit × 0.5 ms + miss × (0.5 + 5) ms
+At fifty percent hits, three milliseconds. At ninety percent, one millisecond. At ninety nine, about half. || 50% → 3.0 ms · 90% → 1.0 ms · 99% → 0.55 ms
+But the bigger win is what the database sees. It only does the misses.
+At fifty percent hits, the database still gets twelve fifty reads a second. At ninety percent, two fifty. || db reads = miss × 2,500: 50% → 1,250/s · 90% → 250/s
+Ninety four percent busy becomes about nine. The cliff is far away again.
+Pause. Ninety percent hits to ninety nine. How much less work does the database do?
+Ten times less. Two fifty a second becomes twenty five. It sounds like a nine percent change. It's a ten times change. || 250/s → 25/s: 10× less work
+That's the trick. Don't think in hits. Think in misses. Ten percent misses to one percent misses is ten times less.
+Why can hit rates be so high? Because people don't read chats evenly.
+Pigeon has two million chats. But a few big group chats and active friends get most of the reads. || 2 million chats. A few get most of the reads.
+The hottest five percent of chats get about ninety percent of all reads. || The hottest 5% of chats get ~90% of reads.
+So you don't need to cache everything. A hundred thousand chats, about twenty kilobytes each, is about two gigabytes. || 100,000 × 20 KB ≈ 2 GB
+A machine with four gigabytes of memory costs about three thousand rupees a month. It saves you from a database upgrade worth ten times that. || 4 GB cache ≈ Rs 3,000 / month
+What about new messages? When someone writes to chat forty two, the server deletes that chat's key. The next read misses, and loads the fresh version. || New message → delete "chat:42:latest" → next read reloads it.
+It's simpler and safer to delete than to update. There are still traps here. Part eleven is all about them.
+Now the scary case. The cache machine restarts. Its memory is wiped. Every key is gone.
+For a moment, the hit rate is zero. All two thousand five hundred reads go straight to the database. || 0% hits → all 2,500 reads/s hit the database
+We're right back over the cliff. Slow answers, retries, a retry storm. The cache that was saving the database just took it down.
+That's a cold cache. And it's why caches are dangerous. Once you depend on one, the database can't survive without it.
+The fix: warm it up first. Before sending traffic to a new cache, load the hottest chats into it. Or let traffic in slowly, a slice at a time. || Fix: preload the hottest keys, or let traffic in slowly.
+So the cache gets good again before the database feels it.
+The cost. Another machine to run and pay for. Answers that can be slightly old. And a database that now depends on the cache staying up.
+When shouldn't you cache? When each answer is read only once. Or when it must be exactly right every time, like a bank balance.
+Recap. One, a cache keeps recent answers in memory. Check it first, and fill it on a miss.
+Two, think in misses. Ninety to ninety nine percent hits means ten times less database work.
+Three, a few chats get most reads, so a small cache goes a long way. Four, a cold cache can knock the database over. Warm it first.
+But Pigeon keeps growing. Soon the hot chats don't fit in four gigabytes. Something has to be thrown out. But what? That's part ten. || Part 10: When the cache is full
