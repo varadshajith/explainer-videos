@@ -1,0 +1,40 @@
+Last time, the load balancer learned to send each request to any server. Now your login lands on server one, and your next message lands on server two. || Your login → server 1. Your next message → server 2.
+Server two has never heard of you. Who are you? || Server 2: "401: who are you?"
+Episode one, part seven. Who are you? Logins across servers. || Episode 1 · Part 7: Who are you? Logins across servers
+First, what is a login, really? You send your username and password, once.
+The server checks the password. On purpose, this check is slow, about a tenth of a second. || The password check is slow on purpose: ~100 ms.
+Why slow? If someone steals the password database, slow checks make guessing millions of passwords take years instead of hours.
+Then the server makes a random number, a session ID, and remembers it in its memory. This ID means you. || Session ID 9f2c41e7 → varad (kept in server 1's memory)
+Your phone keeps the ID and sends it with every request, so you don't type your password again.
+That memory on server one is called state. And it lives on only one server. That's the whole problem.
+Fix one. Tell the load balancer to always send you to the same server. That's called sticky sessions.
+It works, and it's easy. But it brings back problems we just solved.
+Least connections from part six can't move you, even when server one is slow. Some servers get all the heavy users.
+Worse, server one crashes, and its memory is gone. Every user stuck to it is logged out at once.
+And every deploy restarts servers. That's a logout for a third of your users, several times a day.
+Fix two. Take the memory out of the servers. Put sessions in one shared store that every server can ask. || Fix 2: one shared session store for all servers.
+Now server two gets your ID, asks the store, and the store says, that's Varad. Half a millisecond. || Server 2 asks the store: 9f2c41e7 → varad (~0.5 ms)
+Servers now hold nothing about you between requests. That's called a stateless server. Any server can answer anyone.
+That means you can add servers, remove servers, restart them, and nobody gets logged out.
+The cost. Every request now makes one extra trip to the store. Five hundred lookups a second. || Cost: one extra lookup per request: 500 / s
+And the store is a new single point of failure. If it goes down, everyone is logged out, everywhere.
+Fix three takes a different angle. What if the request itself could prove who you are, so no server needs to look anything up?
+At login, the server writes a small note. User, Varad. Expires, ten fifteen. || {"user": "varad", "exp": "10:15"}
+Then it signs the note, using a secret key that only the servers know. The signature is glued to the note. That's a token. || note + signature (made with the servers' secret key) = token
+Any server can check it. It takes the note, signs it again with the same secret, and compares. Match means real.
+No store, no lookup, no trip to another machine.
+Pause. The token says user Varad. What stops you from editing it to say user Riya?
+Change one letter, and the signature no longer matches. And without the secret key, you can't make a new one that does.
+One warning. Signed doesn't mean hidden. Anyone can read what's inside a token. So never put secrets in it. || Signed ≠ hidden. Anyone can read a token.
+Now the hard part. A server can't take a token back. If your phone is stolen, the token works until it expires.
+So tokens are kept short. Fifteen minutes. But typing your password every fifteen minutes is awful. || Short tokens: 15 min.
+So at login you also get a second, long token, the refresh token. It lives thirty days, and it's kept in the shared store. || Plus a refresh token: 30 days, kept in the store.
+Every fifteen minutes, the phone quietly trades it for a new short token. Only that trade touches the store. || Every 15 min: refresh → new short token
+Do the math. Two thousand users, one refresh each per fifteen minutes. That's about two store lookups a second, instead of five hundred. || 2,000 users ÷ 900 s ≈ 2 lookups/s (instead of 500)
+And to log out a stolen phone, delete its refresh token. At worst, the thief gets fifteen more minutes.
+The cost. If the secret key leaks, anyone can sign anything. So keys are changed on a schedule, and kept out of the code.
+When should you not use tokens? When you must cut someone off instantly, like a bank. There, look up every request.
+Recap. One, a login stored in one server's memory breaks when you have many servers.
+Two, sticky sessions are easy, but crashes and deploys log people out. Three, a shared store makes servers stateless, at one lookup per request.
+Four, signed tokens need no lookup. Keep them short, and use a refresh token to stay logged in.
+Now any server can answer anyone. So we grow. Ten thousand users. Twelve servers. And every one of them is hammering the same single database. That's part eight. || Part 8: Why the database gets hot
