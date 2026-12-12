@@ -7,6 +7,9 @@ What it does for you:
   self.seq() squeezes your animations to fit and waits out the rest.
 - Draws subtitles at the bottom (keep that strip empty).
 - Optional meter row (users / requests / wait ...) and CPU bars.
+- Camera: it is a MovingCameraScene. Zoom/pan with self.zoom_to(...) or
+  self.camera.frame.animate...; subtitles, meters and anything passed to
+  self.pin() stay fixed on screen while the camera moves.
 - Guardrails: after every animation it checks that nothing visible is off
   screen and that no two texts overlap. Problems are printed; with
   KIT_STRICT=1 (CI) the render fails, naming the beat.
@@ -20,11 +23,11 @@ from pathlib import Path
 import numpy as np
 from manim import (
     BOLD, DOWN, LEFT, RIGHT, UP, AnimationGroup, Dot, Line, ManimColor,
-    MoveAlongPath, Rectangle, RoundedRectangle, Scene, Succession, Text, VGroup, VMobject,
-    ValueTracker, always_redraw, interpolate_color, linear, smooth,
+    MoveAlongPath, MovingCameraScene, Rectangle, RoundedRectangle, Succession, Text, VGroup, VMobject,
+    ValueTracker, always_redraw, config, interpolate_color, linear, smooth,
 )
 
-from kit.icons import label, mono
+from kit.icons import label, mono, text
 from kit.look import (
     BG, DIM, GREEN, GREY, INK, MONO, ORANGE, PANEL, RED, SAFE_BOTTOM, SAFE_TOP,
     SAFE_X, SUB_Y,
@@ -42,7 +45,7 @@ class Meter:
     fmt: str = "int"    # "int" -> 2,500   "ms" -> 40 ms / 4.0 s   "pct" -> 90%
 
 
-class EpisodeScene(Scene):
+class EpisodeScene(MovingCameraScene):
     # ---------------- setup ----------------
     def part_dir(self):
         return Path(inspect.getfile(type(self))).resolve().parent
@@ -78,6 +81,45 @@ class EpisodeScene(Scene):
         self.wait(0.6)
         self.report()
 
+    # ---------------- camera ----------------
+    def k(self):
+        """Current zoom factor: 1 at the normal view, 0.5 when zoomed in 2x."""
+        return self.camera.frame.width / config.frame_width
+
+    def screen(self, x, y):
+        """World point that shows at screen position (x, y) right now."""
+        return self.camera.frame.get_center() + self.k() * np.array([x, y, 0])
+
+    def pin(self, mob):
+        """Keep mob fixed on screen (same place, same size) while the camera moves.
+        Call it with the camera where mob should be seen from."""
+        f = self.camera.frame
+        mob._pin_off = (mob.get_center() - f.get_center()) / f.width
+        mob._pin_w = f.width
+        mob._pin_k = 1.0
+
+        def follow(m):
+            k = f.width / m._pin_w
+            if abs(k - m._pin_k) > 1e-9:
+                m.scale(k / m._pin_k)
+                m._pin_k = k
+            m.move_to(f.get_center() + m._pin_off * f.width)
+        mob.add_updater(follow)
+        return mob
+
+    def zoom_to(self, target, width=None, scale=None):
+        """Camera animation: center on target (point or mobject), and either set
+        the visible width or scale the view (0.5 = zoom in 2x). Use inside seq."""
+        a = self.camera.frame.animate.move_to(target)
+        if width is not None:
+            a = a.set(width=width)
+        elif scale is not None:
+            a = a.scale(scale)
+        return a
+
+    def zoom_reset(self):
+        return self.camera.frame.animate.move_to(np.array([0, 0, 0])).set(width=config.frame_width)
+
     # ---------------- timing ----------------
     def left(self):
         """Seconds left in the current beat."""
@@ -108,14 +150,16 @@ class EpisodeScene(Scene):
             t = Text(text, font_size=25, color=INK)
             bg = Rectangle(width=t.width + 0.5, height=t.height + 0.24, stroke_width=0,
                            fill_color="#000000", fill_opacity=0.8)
-            return VGroup(bg, t.move_to(bg)).move_to(UP * SUB_Y)
+            return VGroup(bg, t.move_to(bg))
 
-        def update(m):
+        def update(m, dt):  # dt makes it time-based, so waits keep rendering frames
             now = self.renderer.time
             text = next((s[2] for s in self.subs if s[0] <= now < s[1]), "")
-            if text != self.sub_text:
-                self.sub_text = text
-                m.become(make(text))
+            k = self.k()
+            key = (text, round(k, 4), tuple(np.round(self.camera.frame.get_center(), 4)))
+            if key != self.sub_text:
+                self.sub_text = key
+                m.become(make(text).scale(k).move_to(self.screen(0, SUB_Y)))
 
         holder.add_updater(update)
         self.add(holder)
@@ -140,6 +184,7 @@ class EpisodeScene(Scene):
             frames.add(VGroup(panel, t))
         frames.arrange(RIGHT, buff=0.3)
         frames.move_to(center if center is not None else UP * 3.3 + RIGHT * (SAFE_X - frames.width / 2))
+        self.pin(frames)
 
         def color():
             if color_by is None:
@@ -148,8 +193,8 @@ class EpisodeScene(Scene):
             if ms < 300:
                 return GREEN
             if ms < 1500:
-                return interpolate_color(ManimColor(GREEN), ManimColor(ORANGE), (ms - 300) / 1200)
-            return interpolate_color(ManimColor(ORANGE), ManimColor(RED), min(1, (ms - 1500) / 2000))
+                return interpolate_color(ManimColor(GREEN), ManimColor(ORANGE), round((ms - 300) / 1200, 1))
+            return interpolate_color(ManimColor(ORANGE), ManimColor(RED), round(min(1, (ms - 1500) / 2000), 1))
 
         def drawer(i, m):
             def draw():
@@ -160,8 +205,8 @@ class EpisodeScene(Scene):
                     s = f"{v:.0f}%"
                 else:
                     s = f"{int(round(v)):,}"
-                return Text(s, font_size=24, color=color(), weight=BOLD, font=MONO).move_to(
-                    panels[i].get_center() + DOWN * 0.1)
+                return text(s, color(), 24, MONO, BOLD).scale(
+                    self.k()).move_to(panels[i].get_center() + DOWN * 0.1 * self.k())
             return draw
 
         values = VGroup(*[always_redraw(drawer(i, m)) for i, m in enumerate(meters)])
@@ -204,9 +249,20 @@ class EpisodeScene(Scene):
         return dots, AnimationGroup(*moves, lag_ratio=0.12)
 
     # ---------------- guardrails ----------------
+    @staticmethod
+    def _redrawn(mob):
+        """True for always_redraw-style mobjects: their parts are rebuilt every frame,
+        so a part's identity (which Text it is) can't be trusted, only its points."""
+        return any(getattr(u, "__name__", "") not in ("follow", "update") for u in mob.get_updaters())
+
     def _ordered_leaves(self):
         """Visible leaf shapes in draw order (later = on top), skipping subtitles."""
         skip = set(self.sub_holder.get_family())
+        self._redrawn_parts = set()
+        for top in self.mobjects:
+            for m in top.get_family():
+                if self._redrawn(m):
+                    self._redrawn_parts.update(id(x) for x in m.get_family())
         out, seen = [], set()
         for top in self.mobjects:
             for m in top.get_family():
@@ -216,9 +272,11 @@ class EpisodeScene(Scene):
                 out.append(m)
         return out
 
-    @staticmethod
-    def _box(m):
-        lo, hi = m.get_critical_point(DOWN + LEFT), m.get_critical_point(UP + RIGHT)
+    def _box(self, m):
+        """Bounding box in screen units (as if the camera were at the normal view)."""
+        c, k = self.camera.frame.get_center(), self.k()
+        lo = (m.get_critical_point(DOWN + LEFT) - c) / k
+        hi = (m.get_critical_point(UP + RIGHT) - c) / k
         return lo[0], lo[1], hi[0], hi[1]
 
     @staticmethod
@@ -237,21 +295,34 @@ class EpisodeScene(Scene):
             return any(j > i and b[0] <= x0 and b[1] <= y0 and b[2] >= x1 and b[3] >= y1
                        for j, b in backdrops)
 
+        hw, hh = config.frame_width / 2, config.frame_height / 2
+        zoomed = self.k() < 0.99
+
+        def outside(box):
+            # wholly outside the visible frame = deliberately off camera, not a mistake
+            return box[2] < -hw or box[0] > hw or box[3] < -hh or box[1] > hh
+
         texts = []
         for i, m in enumerate(items):
             if isinstance(m, Text):
                 if not m.text.strip() or max(m.get_fill_opacity(), m.get_stroke_opacity()) < 0.3:
                     continue
                 box = self._box(m)
-                if not hidden(i, box):
+                if outside(box):
+                    continue
+                if not hidden(i, box) and id(m) not in self._redrawn_parts:
                     texts.append((m, box))
-            elif m.submobjects or len(m.points) == 0 or self._is_backdrop(m):
+            elif m.submobjects or len(m.points) == 0 or self._is_backdrop(m) or m is self.camera.frame:
                 continue
+            elif zoomed and not getattr(m, "_pin_w", None):
+                continue  # zoomed in: shapes running past the edge are normal; texts still checked
             elif max(m.get_stroke_opacity(), m.get_fill_opacity()) < 0.05:
                 continue
             elif any(m in t.get_family() for t, _ in texts):
                 continue
             x0, y0, x1, y1 = self._box(m)
+            if outside((x0, y0, x1, y1)):
+                continue
             if x0 < -SAFE_X - 0.05 or x1 > SAFE_X + 0.05 or y1 > SAFE_TOP + 0.05:
                 self._flag(f"{where}: {type(m).__name__} off screen x[{x0:.2f},{x1:.2f}] y[{y0:.2f},{y1:.2f}]")
             elif y0 < SAFE_BOTTOM - 0.05 and not hidden(i, (x0, y0, x1, y1)):

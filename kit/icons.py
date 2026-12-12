@@ -21,13 +21,33 @@ from manim import (
 from kit.look import BLUE, DIM, GREEN, GREY, INK, MONO, PANEL, PURPLE, RED, YELLOW
 
 
-def label(text, color=GREY, size=20, font=None):
-    kw = {"font": font} if font else {}
-    return Text(text, font_size=size, color=color, **kw)
+_TEXT_CACHE = {}
 
 
-def mono(text, color=INK, size=18):
-    return Text(text, font_size=size, color=color, font=MONO)
+def text(s, color=INK, size=20, font=None, weight=None):
+    """Cached Text: building a Text is slow (font layout), copying one is fast.
+    Use this for text that is redrawn every frame (live counters, labels in always_redraw)."""
+    key = (s, str(color), size, font, weight)
+    t = _TEXT_CACHE.get(key)
+    if t is None:
+        kw = {}
+        if font:
+            kw["font"] = font
+        if weight:
+            kw["weight"] = weight
+        t = Text(s, font_size=size, color=color, **kw)
+        if len(_TEXT_CACHE) > 4000:
+            _TEXT_CACHE.clear()
+        _TEXT_CACHE[key] = t
+    return t.copy()
+
+
+def label(s, color=GREY, size=20, font=None):
+    return text(s, color, size, font)
+
+
+def mono(s, color=INK, size=18):
+    return text(s, color, size, MONO)
 
 
 def phone(name, scale=1.0):
