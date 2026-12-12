@@ -1,0 +1,42 @@
+Pigeon grew. Ten thousand users. Twelve servers, each about seventy percent busy. The servers are fine. || 10,000 users. 12 servers, each ~70% busy.
+But every one of them talks to the same single database. And the database is starting to sweat.
+Episode one, part eight. Why the database gets hot. || Episode 1 · Part 8: Why the database gets hot
+First, what is the database actually doing? Two kinds of work. Reads, and writes.
+Every poll, anything new for me, is a read. Ten thousand phones, every four seconds. Two thousand five hundred reads a second. || 10,000 ÷ 4 s = 2,500 reads/s
+Writes are new messages. The average user sends one every two minutes. That's about eighty three a second. || 10,000 ÷ 120 s ≈ 83 writes/s
+Thirty reads for every write. Most chat apps, most websites, look like this. They're read heavy. || ~30 reads for every write
+Let's look at one read. Riya's poll asks, give me messages sent to Riya, newer than the last one I saw.
+The messages table has about fifty million rows by now. Every message anyone ever sent. || messages table: ~50 million rows
+Without help, the database has one way to answer. Read every single row, and check if it's for Riya.
+That's called a full table scan. Fifty million rows, for one poll. Half a second, if you're lucky.
+At two thousand five hundred polls a second, that's impossible. The database would need over a thousand cores.
+The fix is an index. Think of the index at the back of a textbook. Look up the word, get the page number, jump straight there.
+A database index is a sorted list of who each message is for, and when it was sent, with a pointer to the row. || index: (to, time) → row, kept sorted
+But a sorted list of fifty million entries is still huge. So it's stored as a tree.
+Each box in the tree is one page, holding about five hundred entries. The top page splits everything into five hundred ranges.
+The next level splits each range again. And the level after that points to the rows. || 500 × 500 × 500 = 125 million
+Three levels cover a hundred and twenty five million rows. So finding Riya's messages takes three or four page reads, not fifty million.
+Pause. Four page reads sounds instant. When could it still be slow?
+When the pages aren't in memory. Reading memory takes about a ten thousandth of a millisecond. Reading a fast SSD takes a tenth of a millisecond. || memory: ~0.0001 ms · SSD: ~0.1 ms
+That's a thousand times slower. And an old spinning disk is a hundred times slower again. || SSD is ~1,000× slower than memory. Spinning disk: ~10 ms.
+So the database keeps the most used pages in memory. The top of the index is always there, because every lookup passes through it.
+Active users' pages stay in memory too. As long as the busy part of the data fits in memory, reads stay fast.
+The cost of an index. Every new message now writes twice. Once in the table, once in the index. Three indexes, four writes. || Each index adds a write. 3 indexes → 4 writes per message.
+With eighty three writes a second, that's fine. But it's why you don't index every column. Only the ones you search by.
+And how do you find the slow query in the first place? Ask the database how it plans to run it. That's called EXPLAIN. || EXPLAIN shows the plan: "Seq Scan" (bad) vs "Index Scan" (good)
+Now, the real poll is more than one lookup. Riya is in twenty chats. Check each one, fetch the newest messages, add names and photos.
+All that is about three milliseconds of database work per poll, even with good indexes. || ~3 ms of database CPU per poll
+Two thousand five hundred polls, three milliseconds each. That's seven and a half seconds of work, every second. || 2,500 × 3 ms = 7.5 s of work per second
+The database has eight cores. Seven and a half out of eight. Ninety four percent busy. From part two, we know what that means. || 7.5 ÷ 8 cores ≈ 94% busy
+One more hidden cost. Each of our twelve servers opens twenty connections to the database. That's two hundred forty. || 12 servers × 20 = 240 connections
+Each connection costs the database about ten megabytes of memory. Two point four gigabytes, just for connections. Memory that's not caching pages. || 240 × 10 MB = 2.4 GB
+And two hundred forty connections fighting over eight cores just take turns, and slow each other down.
+The fix: a connection pooler. Servers connect to it, and it shares about forty real connections to the database. || A pooler: 240 app connections → ~40 real ones
+Memory comes back for caching pages, and the database stops thrashing.
+But the database is still at ninety four percent. So let's ask what it's actually spending its time on.
+Riya's phone asks fifteen times a minute. Her answer changes about once a minute. Fourteen times out of fifteen, the database works hard to say, nothing new. || 15 polls a minute. The answer changes ~once a minute.
+And the busiest group chats are read by thousands of phones. The same answer, computed again, and again, and again.
+Recap. One, chat apps are read heavy. Thirty reads for every write.
+Two, without an index, every read scans the whole table. An index is a sorted tree that finds rows in a few page reads.
+Three, it's only fast if the pages are in memory. Disk is a thousand times slower. Four, too many connections waste memory, so use a pooler.
+So the database spends most of its time recomputing answers it already gave. What if we just remembered them? That's part nine. || Part 9: Caching, and the math of hits
