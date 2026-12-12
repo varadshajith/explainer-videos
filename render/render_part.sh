@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render one part: checks -> voice -> Manim -> FFmpeg merge.
 # Usage: render/render_part.sh <part dir> [preview|final]
-#   preview = 480p15 (fast, for PR checks)    final = 1080p30
+#   preview = 480p15 (fast, for PR checks)    final = 1440p60
 # Env: VOICE=<piper .onnx>  SPEED=1.15  FAKE_VOICE=1 (silent, timing guessed)
 #      OUT=<dir for mp4/srt> (default ./out)
 # Output: $OUT/<name>[_preview].mp4 and $OUT/<name>.srt, where <name> is
@@ -29,7 +29,7 @@ else
 fi
 
 echo "== 3/4 animation ($MODE)"
-if [ "$MODE" = "final" ]; then Q=(-qh --fps 30); SUF=""; else Q=(-ql); SUF="_preview"; fi
+if [ "$MODE" = "final" ]; then Q=(-qp); SUF=""; else Q=(-ql); SUF="_preview"; fi
 cd "$PART"
 rm -rf media
 TIMER=(); [ -x /usr/bin/time ] && TIMER=(/usr/bin/time -f "render: %E wall, %M KB peak")

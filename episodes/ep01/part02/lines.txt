@@ -1,0 +1,45 @@
+Last time, two thousand people joined Pigeon. Every phone asks for new messages every four seconds. || Last time: 2,000 users, every phone polling every 4 s.
+That's five hundred requests a second, landing on one server. How much can it really take?
+Episode one, part two. Why the wait explodes near a hundred percent. || Episode 1 · Part 2: Why the wait explodes near 100%
+First, measure the server. It has four cores. Think of them as four workers, each handling one request at a time.
+A poll is lighter than a send. On average, one request takes thirteen milliseconds of work. || On average, one request takes 13 ms of work.
+So one core finishes about seventy seven requests a second. Four cores, about three hundred. || 1 core ≈ 77 / s. 4 cores ≈ 300 / s.
+Most people think it works like this. At a hundred requests, it's a third busy. At three hundred, it's full, and things get a bit slow. || 100 req/s = 33% busy. 300 req/s = 100% busy. A bit slow?
+That picture is wrong. Here's the real one.
+At fifty percent busy, a request waits about thirteen milliseconds in line, on top of its own work. || 50% busy → waits ~13 ms in line.
+Eighty percent busy, fifty two milliseconds. Ninety percent, a hundred and seventeen. || 80% → 52 ms. 90% → 117 ms.
+Ninety five percent, about a quarter of a second. Ninety nine percent, more than a full second. || 95% → 0.25 s. 99% → 1.3 s.
+The last few percent cost more than everything before them. That's the cliff.
+Why? If requests came perfectly spaced, one every two milliseconds, a server at ninety percent would never have a line.
+But real people don't take turns. Five phones poll in the same millisecond, then nobody for a while.
+A bunch arrives, and they wait. Then a quiet gap, and the workers sit idle. That idle time is lost. It can't be saved for the next rush.
+The busier the server, the fewer quiet gaps it gets to catch up. So the line drains slower, and slower.
+Think of a supermarket checkout. When the cashier is almost never free, one big family makes everyone behind them wait.
+There's a simple rule for this. Wait in line equals the work time, times busy, divided by not busy. || wait ≈ work × busy ÷ (1 − busy)
+As busy gets close to one, not busy gets close to zero. Dividing by almost zero gives a huge number. That's the whole cliff in one line.
+With four cores, the line is a bit shorter at medium load. But near a hundred percent, the cliff is the same.
+Now our server. Five hundred requests in, three hundred out. That's not ninety nine percent. That's over a hundred. || 500 in, 300 out: over 100% busy.
+Above a hundred percent, the line never drains. It grows by two hundred requests, every single second. || The line grows by 200 every second.
+After ten seconds, two thousand requests are waiting. A new one waits almost seven seconds, just to start. || After 10 s: 2,000 waiting → ~7 s wait.
+After twenty seconds, it's thirteen seconds. It doesn't level off. It only gets worse, until something gives up. || After 20 s: 4,000 waiting → ~13 s.
+Pause. When a request takes too long, what does Riya's phone do? Remember part one.
+It retries. Every phone that gives up sends the request again, so the server gets even more work.
+The overload causes retries, and the retries cause more overload. That's called a retry storm. || overload → retries → more overload: a retry storm
+Here's a trick to count your line without looking. Requests in line equals the arrival rate, times the wait. It's called Little's law. || in line = arrivals per second × wait (Little's law)
+At ninety percent busy, that's two hundred seventy a second, times a hundred and seventeen milliseconds. About thirty two requests in line. || 270 / s × 0.117 s ≈ 32 in line
+So you can watch the line length on a dashboard, and know your wait before users complain.
+So what do real systems do? Three things. First, never run near the cliff.
+Most teams keep servers under about seventy percent busy. At seventy, the wait in line is about thirty milliseconds. || Rule of thumb: stay under ~70% busy → ~30 ms in line.
+For five hundred requests at seventy percent, we need about seven hundred and fifteen requests of capacity. Our server has three hundred. || 500 ÷ 0.7 ≈ 715 req/s needed. We have 300.
+Second, give up early, and on purpose. Phones wait one second before retrying, then two, then four, with a little randomness added. || Retry after 1 s, then 2 s, then 4 s, plus a little randomness.
+That's called backoff. The randomness matters. Without it, all phones retry at the same moment, and make a brand new rush. || exponential backoff + jitter
+Third, when the line is too long, say no fast. The server answers, busy, try later, in one millisecond, instead of making you wait thirteen seconds. || When the line is too long: reply "503 busy" in 1 ms.
+That's called load shedding. Some users get an error, but the ones who get in get a fast answer.
+A fast no is better than a slow yes, because a slow yes holds a worker, and makes everyone behind it slower.
+Now the cost. Seventy percent busy means thirty percent of what you pay for sits idle, on purpose.
+That idle space is not waste. It's what keeps the wait flat when a rush comes.
+When can you ignore all this? When nobody is waiting on the answer. A report that runs at night can use the server at a hundred percent.
+Recap. One, wait doesn't grow in a straight line. It explodes near a hundred percent.
+Two, random bunches cause lines, even when the average looks fine. Three, past a hundred percent, the line grows forever.
+Four, stay under seventy percent, back off with randomness, and say no fast when you must.
+So we need more than double our capacity. The obvious move is to buy a bigger server. In part three, we'll see how far that gets us. || We need ~715 req/s. Part 3: Just buy a bigger server?

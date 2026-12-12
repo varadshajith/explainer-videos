@@ -1,6 +1,6 @@
 # Rules for coding agents (Codex, Claude, anyone)
 
-This repo turns a written script into a 1080p explainer video with
+This repo turns a written script into a 1440p60 explainer video with
 ManimCE 0.22.1 + Piper voice + FFmpeg. GitHub Actions does all real renders.
 Your job is almost always one thing: **turn one issue into one part.**
 
@@ -48,7 +48,21 @@ class Part(EpisodeScene):
   It squeezes the steps to fit the voice line and waits out the rest, so the
   picture always matches what is being said. Don't call `self.wait()` yourself.
 - Keep objects you need later on `self` (e.g. `self.db = ...`).
-- Read `examples/part1/scene.py` first. It is the reference for look and pacing.
+- Read `examples/part1/scene.py` first for the basics, then
+  `episodes/ep01/part02/scene.py` for the dense look (camera, live graphs, queues).
+
+## Kit helpers worth using
+
+- Camera: `self.zoom_to(mob, width=8)` flies into a part of the stage,
+  `self.zoom_reset()` flies back. `self.pin(mob)` keeps a label fixed on
+  screen while the camera moves. Subtitles and meters are pinned already.
+- `kit.icons.text(s, color, size, font)` is a cached `Text`. Use it for any text
+  you rebuild often (live numbers): building a Text is slow, copying is fast.
+- Live pictures: build a fixed set of shapes once, then move or recolor them
+  in place with one updater `def upd(m, dt)`. `always_redraw` + `become()`
+  every frame is very slow at 1440p60. Never `FadeIn`/`FadeOut` an
+  `always_redraw` object whose number of parts changes: fade its opacity
+  with a `ValueTracker` instead.
 
 ## Hard rules (CI fails if you break them)
 
