@@ -1,6 +1,6 @@
 # Rules for coding agents (Codex, Claude, anyone)
 
-This repo turns a written script into a 1440p60 explainer video with
+This repo turns a written script into a 1440p30 explainer video with
 ManimCE 0.22.1 + Piper voice + FFmpeg. GitHub Actions does all real renders.
 Your job is almost always one thing: **turn one issue into one part.**
 
@@ -60,7 +60,7 @@ class Part(EpisodeScene):
   you rebuild often (live numbers): building a Text is slow, copying is fast.
 - Live pictures: build a fixed set of shapes once, then move or recolor them
   in place with one updater `def upd(m, dt)`. `always_redraw` + `become()`
-  every frame is very slow at 1440p60. Never `FadeIn`/`FadeOut` an
+  every frame is very slow at 1440p30. Never `FadeIn`/`FadeOut` an
   `always_redraw` object whose number of parts changes: fade its opacity
   with a `ValueTracker` instead.
 

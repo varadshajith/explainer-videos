@@ -3,9 +3,8 @@
 Usage: python -m kit.join <episode dir> <dir with part mp4/srt files>
 Needs every part of the episode (episodes/ep01/part01, part02, ...) to have
 <dir>/ep01_part01.mp4 and .srt. Writes <dir>/ep01_full.mp4 and ep01_full.srt.
-Exit 2 (not an error) when some parts are not rendered yet.
-No re-encode: all parts come out of the same pipeline, so FFmpeg's concat
-step can copy the streams.
+Exit 2 (not an error) when some parts are missing or use different video formats.
+When resolution and frame rate match, FFmpeg's concat step copies the streams.
 """
 import re
 import subprocess
@@ -34,6 +33,15 @@ def duration(mp4):
     return float(r.stdout.strip())
 
 
+def video_format(mp4):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                        "-show_entries", "stream=width,height,r_frame_rate",
+                        "-of", "csv=p=0", str(mp4)],
+                       capture_output=True, text=True, check=True)
+    width, height, fps = r.stdout.strip().split(",")
+    return f"{width}×{height} at {fps} fps"
+
+
 def main(ep_dir, out_dir):
     ep = ep_dir.name
     parts = sorted(p.name for p in ep_dir.iterdir() if p.is_dir() and re.fullmatch(r"part\d\d", p.name))
@@ -44,6 +52,12 @@ def main(ep_dir, out_dir):
     missing = [v.name for v in vids if not v.exists()]
     if missing:
         print(f"{ep}: waiting for {missing}")
+        return 2
+    formats = {v.name: video_format(v) for v in vids}
+    if len(set(formats.values())) != 1:
+        print(f"{ep}: skipping join until part resolutions and frame rates match")
+        for name, spec in formats.items():
+            print(f"  {name}: {spec}")
         return 2
     lst = out_dir / f"{ep}_list.txt"
     lst.write_text("".join(f"file '{v.resolve()}'\n" for v in vids))
