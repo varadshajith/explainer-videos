@@ -456,12 +456,13 @@ class Part(EpisodeScene):
         )
         self.chart = VGroup(rect, axes, graph, guides, mark, chart_label, x_label, y_label)
 
-        def load():
-            return [FadeIn(self.meter_values[1]), *self.set_loads(0.56, 0.56, 0.56),
-                    *self.meters_to(wait=17)]
-
+        # Set the value before fading in its live text so the glyph count stays
+        # fixed during the fade.
+        self.meter["wait"].set_value(17)
+        wait_reading = self.meter_values[1]
+        wait_reading.update(0)
         self.seq([
-            (load, 0.65),
+            (lambda: [FadeIn(wait_reading), *self.set_loads(0.56, 0.56, 0.56)], 0.65),
             (lambda: [FadeIn(rect), Create(axes), Create(graph), FadeIn(chart_label)], 0.65),
             (lambda: [Create(guides), GrowFromCenter(mark), FadeIn(x_label), FadeIn(y_label)], 0.5),
         ])
