@@ -1,0 +1,41 @@
+Last time, server three crashed. The load balancer didn't notice. It kept sending every third request into the void. || Server 3 crashed. The load balancer kept sending it 1 in 3 requests.
+One in three messages just disappears. How does the load balancer find out?
+Episode one, part five. How it knows a server died. || Episode 1 · Part 5: How it knows a server died
+The simplest idea. Every two seconds, the load balancer asks each server, are you okay? || Every 2 s: GET /health
+The server answers, two hundred, okay. That's called a health check. || The server replies "200 OK". That's a health check.
+If no answer comes within one second, that check counts as failed. || No answer within 1 s → that check fails.
+Now, should one failed check kick a server out? Pause, and think about it.
+No. Networks drop a packet now and then. One missed answer from a healthy server would throw it out for nothing.
+That's called a false alarm. And kicking out a healthy server puts its load on the others.
+So the rule is: three failed checks in a row. Then it's out. || 3 fails in a row → out.
+And to come back, it needs two good checks in a row. || 2 passes in a row → back in.
+Why two different numbers? Because a server that's half broken can fail, pass, fail, pass. || fail, pass, fail, pass → flapping
+That's called flapping. Requiring two passes to return stops the load balancer from jumping in and out with it.
+Now the math. Three checks, two seconds apart. It takes about six seconds to notice a dead server. || Detection ≈ 3 × 2 s = ~6 s
+In those six seconds, one in three requests still fails. That's about a thousand failed requests. || 6 s × ~167 failures/s ≈ 1,000 failed requests
+But remember part one. Phones retry, and each message carries an ID. So the retry is safe, and it usually lands on a healthy server.
+So most users see a short pause, not an error.
+Can we notice faster? Yes. The load balancer can also watch real traffic, not just health checks.
+If five real requests in a row fail on one server, take it out right away. That's called a passive check. || 5 real errors in a row → out in under 1 s. A passive check.
+Busy servers get caught by passive checks in under a second. Quiet servers get caught by the timer. Most setups use both.
+Now the most important question. What should the health check actually check?
+The tempting answer: check everything. Is the app running? Can it reach the database?
+Here's the trap. The database has a three second hiccup. Every server's check fails at the same time.
+The load balancer removes all three servers. Now nothing is serving at all. A short blip became a total outage.
+So a health check should answer one question: can this server do work? Not, is everything around it okay? || Health check = "can THIS server work?", not "is everything okay?"
+Some load balancers add a safety rule. If every server looks dead, assume the checks are wrong, and send traffic to all of them anyway. || If ALL look dead, send to all anyway (fail open).
+Next case. What if a server isn't dead, just very busy? From part two, a server near a hundred percent answers slowly.
+Its health check times out, and it's thrown out. Now its load moves to the other two. Can they take it?
+Let's check. Five hundred requests on two servers is two fifty each. Eighty three percent busy. About sixty three milliseconds in line. || 500 ÷ 2 = 250 each = 83% busy → ~63 ms in line
+They survive, because we left spare room. That's why the seventy percent rule matters. You plan so you can lose one server. || Plan so you can lose one server and still be OK.
+Without that room, the next server overloads, fails its check, and drops out too. Then the last one. That's a cascade.
+Last case. You don't only lose servers by accident. You restart them on purpose, every time you deploy.
+So before restarting, a server tells the load balancer, stop sending me new requests. Then it finishes what it already has.
+After about thirty seconds at most, it's empty. Then it restarts, passes two checks, and comes back. || Drain (≤30 s) → restart → 2 passes → back in
+That's called draining. Remember the four hours of deploy errors a year from part three? With draining, it's zero.
+The cost. A few seconds where users still hit a dead server. And the tuning: check too often, and you get false alarms. Too rarely, and you're slow to notice.
+Recap. One, health checks ask on a timer. Three fails out, two passes in.
+Two, passive checks watch real traffic and catch failures in under a second.
+Three, a health check asks, can this server work, not, is everything okay. Four, keep spare room, and drain before restarts.
+But here's a problem health checks can't see. Server two isn't dead. It passes every check.
+One huge upload made it slow, and round robin keeps feeding it new work. That's part six. || Part 6: Slow requests and smarter balancing
