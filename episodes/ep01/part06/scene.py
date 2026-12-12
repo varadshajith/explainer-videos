@@ -186,7 +186,7 @@ class Part(EpisodeScene):
         upload = card("50 MB", ORANGE, 20)
         slot = self.nodes[1][2][0]
         self.seq([
-            (lambda: self.zoom_to(at(-1.4, 0), width=10.2), 0.7),
+            (lambda: self.zoom_to(at(-1.22, 0.06), width=11.7), 0.7),
             (lambda: self.travel(upload, self._source(), self._port(1) + at(-0.52, 0)), 0.8),
             (lambda: [upload.animate.move_to(slot).scale(0.24), self._slot(0), FadeIn(self.timer)], 0.55),
             (lambda: [FadeOut(upload), Transform(self.timer, self._timer(9))], 1.0),
@@ -391,23 +391,23 @@ class Part(EpisodeScene):
     def b17(self):
         target = FOURTH + at(-0.8, 0)
         self.herd_links = VGroup()
-        packets = VGroup()
         motions = []
         for index, lb in enumerate(self.balancers):
             start = lb[0].get_right()
             end = target + at(0, (index - 1) * 0.16)
-            self.herd_links.add(link(start, end, YELLOW, 1.5))
-            packet = self._packet()
-            packets.add(packet)
-            motions.append(self.travel(packet, start, end))
+            y = -2.52 - index * 0.13
+            points = (start, at(-1.78 + index * 0.13, y), at(2.08, y), end)
+            route = VMobject().set_points_as_corners(points).set_stroke(YELLOW, width=1.5)
+            self.herd_links.add(route)
+            motions.append(self._flight(points, YELLOW))
         self.seq([
             (lambda: [
                 Create(self.herd_links), FadeOut(self.unknown),
                 *[row[0].animate.set_stroke(YELLOW) for row in self.new_rows],
             ], 0.5),
-            (lambda: motions, 0.75),
+            (lambda: motions, 1.15),
             (lambda: [
-                FadeOut(packets), self.fourth[0].animate.set_stroke(RED),
+                self.fourth[0].animate.set_stroke(RED),
                 Transform(self.fourth_bar, self._bar(FOURTH, 1, RED)),
                 Transform(self.fourth_count, mono("open: 12", RED, 17).move_to(self.fourth_count)),
             ], 0.4),
@@ -671,8 +671,8 @@ class Part(EpisodeScene):
             for index in range(3)
         ])
         self.missed = mono("missed heartbeats", RED, 15).move_to(at(-1.73, -2.93))
-        self.backup_in = link(self.users.get_right(), self.standby[0].get_left())
-        self.backup_routes = self._wire_balancer(self.standby)
+        self.backup_in = link(self.users.get_right(), self.standby[0].get_left(), TEAL, 1.6)
+        self.backup_routes = self._wire_balancer(self.standby).set_stroke(TEAL, opacity=0.55)
         address_target = at(-4.19, -1.55)
         moved_link = link(address_target + at(0.68, 0), self.standby[0].get_left(), PURPLE, 1.8)
         self.seq([
@@ -694,6 +694,12 @@ class Part(EpisodeScene):
                 Create(self.backup_in), Create(self.backup_routes), FadeOut(ticks),
                 *self.meters_to(rps=REQUESTS_PER_SECOND),
             ], 0.55),
+            (lambda: AnimationGroup(*[
+                self._flight((
+                    self.users.get_right(), self.standby[0].get_center(), self._port(index),
+                ), TEAL)
+                for index in (0, 2, 1)
+            ], lag_ratio=0.24), 1.0),
         ])
 
     def b30(self):
