@@ -396,6 +396,7 @@ class Part(EpisodeScene):
             self.count(key, value, YELLOW if i < 3 else GREY)
             for i, (key, value) in enumerate(zip(new, ("10,000", "2,408", "903", "6", "4", "3", "1", "1")))
         ]
+        self.counts[0].shift(LEFT * 0.11)
         self.seq([
             (lambda: [ReplacementTransform(self.policy, lfu), FadeOut(self.cliff)], 0.5),
             (lambda: [ReplacementTransform(old, fresh) for old, fresh in zip(self.keys, new)], 0.6),
