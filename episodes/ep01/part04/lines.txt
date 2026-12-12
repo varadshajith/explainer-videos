@@ -1,0 +1,42 @@
+Last time, we chose three small servers instead of one big one. Nine hundred requests a second of capacity. || Three small servers: 900 req/s of capacity.
+But your phone only knows one address. Which server should it talk to?
+Episode one, part four. Many servers, one load balancer. || Episode 1 · Part 4: Many servers, one load balancer
+Idea one. Remember DNS from part one? Let it return all three addresses, and let each phone pick one. || Idea 1: DNS returns all three addresses.
+This is called DNS round robin. It's free, and it kind of works. Until something goes wrong.
+Server three crashes. But phones saved its address, for five minutes or more. They keep knocking on a dead door. || Phones cache the address for ~5 min (TTL 300 s).
+Some phones and internet providers keep old answers even longer than they're told to. You can't force them to forget.
+And you can't balance. A whole college behind one Wi-Fi may share one saved answer, and all land on the same server. || One shared Wi-Fi, one saved answer → everyone on one server.
+So idea two. Put one box in front of the servers, and give the address to that box. That's a load balancer.
+Now the servers hide behind it, on a private network. Phones can't reach them directly. Only the load balancer can. || Servers get private addresses: 10.0.0.11, .12, .13
+That's also safer. An attacker can't hit server two directly. They only see one door.
+Let's follow one request through it. Your phone does its handshakes with the load balancer, not with a server.
+The load balancer holds the security certificate, and unlocks the encryption. That's called TLS termination. || The load balancer holds the certificate and decrypts. That's TLS termination.
+Then it picks a server, and forwards the request over a connection it already keeps open to that server.
+The server does its work, sends the reply back to the load balancer, and the load balancer sends it to your phone.
+That extra hop inside the data center costs about half a millisecond. Your phone won't notice. || Extra hop: ~0.5 ms
+One more detail. Server two now sees every request coming from the load balancer, not from you.
+So the load balancer adds a header with your real address, so logs and rate limits still work. || It adds a header: X-Forwarded-For: <your address>
+Now, how does it pick? The simplest rule. Server one, two, three, one, two, three. That's round robin.
+Five hundred requests a second split three ways is about a hundred and sixty seven each. || 500 ÷ 3 ≈ 167 req/s each
+That's fifty six percent busy. From part two, the wait in line is about seventeen milliseconds. Back in the green. || 167 ÷ 300 ≈ 56% busy → ~17 ms in line
+But here's a question most people never ask. What does the load balancer actually look at?
+There are two kinds. A layer four balancer only sees connections. It passes the bytes through without reading them. || Layer 4: sees connections, passes bytes through unread.
+It's very fast and cheap. But remember part one: your phone keeps one connection open, and sends every message through it.
+So with layer four, your whole session sticks to one server. It balances phones, not requests.
+A layer seven balancer reads each request. It can send your first message to server one, and your next one to server two. || Layer 7: reads every request, picks a server for each one.
+It can even route by path. Uploads to servers with big disks. Everything else to the rest. || /upload → big-disk servers, everything else → the rest
+The cost: it has to unlock the encryption and read every request. More work per request.
+Pause. You add a fourth server to handle growth. With a layer four balancer and long open connections, how much traffic does it get?
+Almost none, at first. Every phone is already connected to one of the old three, and stays there.
+It only gets new connections, as people open the app. It can take hours to even out.
+With layer seven, the very next request can go to server four. It fills up right away.
+Most web apps use layer seven for this reason. Layer four is used when you need raw speed, or the traffic isn't web requests.
+How much can one load balancer handle? Its work per request is tiny, about one twentieth of a millisecond. || LB work: ~0.05 ms per request
+So one load balancer can pass around twenty thousand requests a second. We're at five hundred. Plenty of room. || One LB ≈ 20,000 req/s. We use 500.
+The cost of all this. One more box to run and pay for. One extra hop. And all traffic now flows through one point.
+When don't you need one? When you have one server. A load balancer in front of one server only adds a hop.
+Recap. One, DNS round robin is free, but phones cache old answers and you can't steer them.
+Two, a load balancer owns the one address, ends the connection, picks a server, and forwards. Servers stay private.
+Three, layer four balances connections. Layer seven balances each request, and can route by path.
+But round robin is blind. Server three crashes, and the load balancer keeps sending it every third request. One in three messages fails. || Server 3 crashes. Round robin keeps sending it 1 in 3 requests.
+How does the load balancer find out a server is dead? That's part five. || Part 5: How it knows a server died
