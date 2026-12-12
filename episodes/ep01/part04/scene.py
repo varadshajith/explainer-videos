@@ -469,13 +469,15 @@ class Part(EpisodeScene):
         self.add(self.chart)
 
     def b21(self):
-        focus = point(-2.8, 0.02)
-        lens = Circle(radius=0.78, color=YELLOW, stroke_width=3).move_to(focus)
-        handle = link(focus + point(0.56, -0.55), focus + point(1.02, -0.99), YELLOW, 4)
+        focus = point(-2.8, 0.12)
+        lens = Circle(radius=0.69, color=YELLOW, stroke_width=3).move_to(focus)
+        handle = link(focus + point(0.50, -0.47), focus + point(1.02, -0.99), YELLOW, 4)
         self.magnifier = VGroup(lens, handle)
         self.seq([
             (lambda: [FadeOut(self.chart), FadeOut(self.rr_label), *map(FadeOut, self.rr_badges),
-                      FadeOut(self.network_labels), *map(FadeOut, self.counts), Create(self.magnifier)], 0.65),
+                      FadeOut(self.network_labels), *map(FadeOut, self.counts),
+                      FadeOut(self.meter_frames), *map(FadeOut, self.meter_values),
+                      Create(self.magnifier)], 0.65),
             (lambda: self.zoom_to(point(-2.30, -0.47), width=9.6), 0.85),
             (lambda: Indicate(self.lb[1], color=YELLOW, scale_factor=1.24), 0.55),
         ])
@@ -486,7 +488,8 @@ class Part(EpisodeScene):
         self.l4_tube = self.sealed_tube(self.l4_path, PURPLE)
         self.seq([
             (lambda: [self.zoom_reset(), FadeOut(self.magnifier), *map(FadeOut, self.pipes)], 0.7),
-            (lambda: [FadeIn(self.network_labels), *map(FadeIn, self.counts), FadeIn(self.mode)], 0.36),
+            (lambda: [FadeIn(self.network_labels), *map(FadeIn, self.counts),
+                      FadeIn(self.meter_frames), *map(FadeIn, self.meter_values), FadeIn(self.mode)], 0.36),
             (lambda: Create(self.l4_tube), 0.75),
             (lambda: self.sealed_packets(self.l4_path, 3), 1.3),
         ])
