@@ -1,0 +1,39 @@
+The cache saved the database. Ninety percent of reads never reach it. But the cache has four gigabytes. And Pigeon has two million chats. || The cache: 4 GB. Pigeon: 2 million chats.
+At twenty kilobytes a chat, four gigabytes holds about two hundred thousand. Keeping every chat would take forty. || 4 GB ÷ 20 KB ≈ 200,000 chats. All chats: ~40 GB.
+Every chat anyone opens gets copied in. Within a few hours, it's full. To add one key, it must throw one out.
+Episode one, part ten. When the cache is full. || Episode 1 · Part 10: When the cache is full
+Choosing what to throw out is called eviction. The simplest rule: throw out a random key.
+It's not terrible. But you'll sometimes throw out the hottest group chat, and it gets read again a millisecond later.
+A better rule. Throw out the key that hasn't been used for the longest time. Least recently used, or LRU. || Throw out the least recently used key: LRU
+The bet is: if nobody read it for a long time, nobody will read it soon.
+How does the cache know which one is oldest, without checking all two hundred thousand? This is the clever part.
+It keeps the keys in a line, ordered by when they were last used. Newest at the front, oldest at the back. || A line ordered by last use: newest front, oldest back.
+When a key is read, it's pulled out and moved to the front. When space is needed, the one at the back goes.
+Plus a lookup table that points straight to any key's spot in the line. So both steps are instant, no searching. || a lookup table + an ordered line → both steps instant
+Redis does a cheaper version. It picks five keys at random, and throws out the oldest of those five. || Redis: pick 5 random keys, evict the oldest of the 5.
+Sound familiar? It's the same idea as power of two choices from part six. A few random picks get you almost all the way.
+How big should the cache be? Look at the curve. One gigabyte, seventy five percent hits. Two, ninety. Four, ninety four. Eight, ninety six. || 1 GB: 75% · 2 GB: 90% · 4 GB: 94% · 8 GB: 96%
+The first few gigabytes catch all the hot chats. After that, each doubling buys less. That's the long tail from part nine.
+Now, a trap. Every night, a job exports old chats for backups. It reads five hundred thousand old chats, once each. || Nightly export: 500,000 old chats, read once each.
+Pause. With LRU, what happens to the hot chats?
+Every old chat it reads becomes most recently used. They push the hot chats down the line, and out the back.
+In the morning, the cache is full of chats nobody wants. Hit rate falls from ninety to forty percent. || Morning: hit rate 90% → 40%
+Database reads go from two fifty a second to fifteen hundred. All because of one job that read each chat only once. || db reads: 250/s → 1,500/s
+This is called cache pollution. LRU only knows when you last read something, not how often.
+The fix: count how often keys are used, and protect the popular ones. That's least frequently used, or LFU. || Count uses. Protect popular keys: LFU
+A key read once can't push out a key read ten thousand times. The export job's chats come and go at the back.
+Many caches do a mix. New keys wait in a small trial area, and only move into the main cache if they're read again. || New keys start in a small trial area. Read again → move in.
+The cost of counting: it reacts slower. A chat that just went viral needs a few reads before it's protected.
+Second tool: give every key an expiry time. After ten minutes, it's gone, even if the cache has room. That's a TTL, time to live. || Every key expires after 10 min: TTL (time to live).
+Why? A safety net. If a delete from part nine ever gets missed, the old copy can't live forever. Ten minutes, at most.
+But TTLs have their own trap. Remember warming the cache in part nine? All those keys were loaded in the same minute.
+So they all expire in the same minute, ten minutes later. A wave of misses hits the database at once.
+The fix is the same as backoff in part two. Add randomness. Ten minutes, plus or minus one. || TTL = 10 min ± random 1 min (jitter)
+Last trap. The biggest group chat has five hundred members. Rebuilding it takes thirty milliseconds. And it's read a thousand times a second. || Big group: ~30 ms to rebuild, read ~1,000 times/s
+When it expires, every read in the next thirty milliseconds misses. That's thirty copies of the same slow query, all at once. || 1,000/s × 0.03 s ≈ 30 identical queries at once
+That's a cache stampede. The fix: let only the first miss rebuild it. Everyone else waits a moment for that one answer. || Stampede fix: only the first miss rebuilds. The rest wait for it.
+Or even simpler: keep serving the old copy for a moment, while one request refreshes it in the background.
+Recap. One, a full cache must evict. LRU drops what's unused longest, and its inside is instant.
+Two, one big scan can flush LRU. Counting uses protects popular keys.
+Three, TTLs are a safety net. Add jitter so keys don't all expire together. Four, protect hot keys from stampedes.
+But a TTL of ten minutes means something uncomfortable. Riya edits a message. For up to ten minutes, the cache can still show the old one. That's part eleven. || Part 11: When the cache lies
