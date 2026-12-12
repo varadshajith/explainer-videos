@@ -1,0 +1,42 @@
+Riya sends hi. Then she spots a typo, and edits it to hello. The database now says hello. || Riya edits "hi" → "hello". The database says "hello".
+But the cache still holds a copy that says hi. And Arjun's phone reads the cache.
+Episode one, part eleven. When the cache lies. || Episode 1 · Part 11: When the cache lies
+A cache is a copy. Every copy can go out of date. That's called stale data.
+In part nine, we said: on every write, delete the key. Then the next read misses, and loads the fresh version.
+That's the plan. Now let's see the four ways it goes wrong.
+Way one. The server writes to the database, then crashes before it deletes the key. || 1. Write, then crash before the delete.
+Nothing deletes it now. The cache says hi until its TTL runs out. Up to ten minutes.
+That's why the TTL from part ten matters. It's the safety net that puts a time limit on every lie. || TTL = a time limit on every lie.
+Way two. What if we delete the key first, and then write the database? Sounds safer. Let's check. || 2. Delete first, then write?
+The writer deletes the key. In that gap, before the database write, a reader comes along.
+The reader misses, reads the database, which still says hi, and puts hi back in the cache.
+Then the writer saves hello. The database is right. The cache is wrong, for ten minutes. || DB = "hello", cache = "hi" until the TTL.
+So the rule is: write the database first, then delete the cache. Never the other way around. || Rule: write the database first, then delete the key.
+Way three. Even with the right order, there's a rare race. Pause, and watch closely.
+A reader misses, and starts reading the database. It's busy, so this read is slow. Fifty milliseconds. It gets hi.
+While it's still waiting, the writer saves hello, and deletes the key. Exactly right.
+Then the slow reader finishes, and puts its old hi into the cache. After the delete.
+Is the cache right or wrong now?
+Wrong. For up to ten minutes. Nobody did anything wrong. The timing did.
+Fix one is cheap. Delete the key a second time, about a second later. That catches any slow reader that sneaked in. || Fix: delete again ~1 s later.
+Fix two is stronger. Give every message a version number. Hi is version seven. Hello is version eight. || "hi" = v7 · "hello" = v8
+The cache only accepts a copy if its version is newer than what it holds. The slow reader brings version seven, and gets turned away. || The cache rejects older versions: v7 < v8 → refused.
+Way four. Instead of deleting the key, why not just update the cache with the new value? It saves a miss.
+Two edits, a moment apart. Hello, then hey. The database saves them in order. It ends on hey. || Two edits: "hello" then "hey". The database ends on "hey".
+But the cache updates can arrive in the other order. Hey first, then hello. The cache ends on hello. Forever, until the TTL.
+A delete has no order problem. Two deletes in any order leave the same result: empty. That's why deleting is safer. || Two deletes in any order → empty. No race.
+There's also write-through. Every write goes to the cache and the database together, so the cache is always fresh for that key.
+The cost: every write gets slower, and you fill the cache with things nobody may ever read.
+Now step back. Not all data needs the same care. Ask, how stale is okay, for this exact thing?
+An edited typo, two seconds stale? Fine. A like count, a minute stale? Nobody notices. || edited typo: seconds OK · like count: a minute OK
+A message Riya unsent because it was private? That must disappear now. Delete the key, and don't cache it again. || unsent private message: must vanish now
+And one more rule that users feel. Riya must see her own edit right away, even if Arjun gets it a second later.
+So for five seconds after you write, your own reads of that chat skip the cache. That's called read your own writes. || 5 s after you write, read your own chat from the database: read-your-own-writes
+There's an old joke in computer science. There are only two hard things. Cache invalidation, and naming things. Now you know why.
+Recap of today. Stale data is a copy that's out of date. Write the database first, then delete. TTL is the safety net.
+Slow readers can bring old data back, so delete twice or use versions. Deleting beats updating. And decide per kind of data how stale is okay.
+And that's episode one. Look at what we built. Phones, a load balancer, stateless servers, tokens, a database with good indexes, and a cache.
+From one server melting at five hundred requests, to ten thousand users, with room to spare. || From one overloaded server to 10,000 users.
+But look at the middle of it all. Every write, every miss, every login, depends on one single database.
+If that machine dies, Pigeon is gone. The single point of failure is back. It's just moved.
+In episode two, we make copies of the database. And copies, as we just learned, can lie. || Episode 2: copies of the database, and the lies they tell.
