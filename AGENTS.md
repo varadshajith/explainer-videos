@@ -1,7 +1,7 @@
 # Rules for coding agents (Codex, Claude, anyone)
 
 This repo turns a written script into a 1440p30 explainer video with
-ManimCE 0.22.1 + Piper voice + FFmpeg. GitHub Actions does all real renders.
+ManimCE 0.22.1 + Kokoro voice (af_heart) + FFmpeg. GitHub Actions does all real renders.
 Your job is almost always one thing: **turn one issue into one part.**
 
 ## The task: one issue -> one part

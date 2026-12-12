@@ -9,7 +9,8 @@ Writes into <part>/:
   subtitles.srt   same subtitles for YouTube
 
 Usage:
-  python -m kit.voice <part dir> --voice <model.onnx> [--speed 1.15]
+  python -m kit.voice <part dir> --voice af_heart [--speed 1.2]   # Kokoro voice name
+  python -m kit.voice <part dir> --voice <model.onnx> [--speed 1.15]  # Piper model
   python -m kit.voice <part dir> --fake     # no model: silent audio, timing
                                             # guessed from word count (tests only)
 """
@@ -20,7 +21,7 @@ from pathlib import Path
 
 GAP_S = 0.3          # silence after each line
 MAX_WORDS = 7        # words per subtitle chunk
-FAKE_WPS = 3.5       # words per second for --fake (cori at 1.15 is close)
+FAKE_WPS = 3.0       # words per second for --fake (Kokoro af_heart at 1.2)
 RATE = 22050
 
 
@@ -46,8 +47,28 @@ def read_lines(part):
     return spoken, shown
 
 
+def synth_kokoro(spoken, voice, speed, out_dir):
+    """Kokoro-82M (Apache 2.0). Voice names: af_heart, bf_emma, ... Yields 24 kHz mono."""
+    import numpy as np
+    from kokoro import KPipeline
+    pipe = KPipeline(lang_code=voice[0])   # 'a' = American, 'b' = British
+    for i, text in enumerate(spoken):
+        audio = np.concatenate([a.numpy() for _, _, a in pipe(text, voice=voice, speed=speed)])
+        pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+        path = out_dir / f"line_{i:02d}.wav"
+        with wave.open(str(path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(24000)
+            wf.writeframes(pcm)
+        yield pcm, (1, 2, 24000)
+
+
 def synth(spoken, voice_path, speed, out_dir):
     """Yield (pcm bytes, wav params) per line."""
+    if not str(voice_path).endswith(".onnx"):
+        yield from synth_kokoro(spoken, str(voice_path), speed, out_dir)
+        return
     try:
         from piper_tts import PiperVoice
         from piper_tts.config import SynthesisConfig
@@ -73,7 +94,7 @@ def fake(spoken):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("part", type=Path)
-    ap.add_argument("--voice", type=Path)
+    ap.add_argument("--voice", help="Kokoro voice name (af_heart) or Piper .onnx path")
     ap.add_argument("--speed", type=float, default=1.15)
     ap.add_argument("--fake", action="store_true")
     a = ap.parse_args()

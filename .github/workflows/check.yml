@@ -48,7 +48,7 @@ jobs:
       - name: Render 480p (strict checks)
         env:
           KIT_STRICT: "1"
-        run: VOICE=~/piper/en_GB-cori-medium.onnx render/render_part.sh "${{ matrix.part }}" preview
+        run: render/render_part.sh "${{ matrix.part }}" preview
       - name: Name
         id: n
         run: echo "name=$(echo '${{ matrix.part }}' | tr '/' '_')" >> "$GITHUB_OUTPUT"
