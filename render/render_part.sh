@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render one part: checks -> voice -> Manim -> FFmpeg merge.
 # Usage: render/render_part.sh <part dir> [preview|final]
-#   preview = 480p15 (fast, for PR checks)    final = 1440p60
+#   preview = 480p15 (fast, for PR checks)    final = 1440p30
 # Env: VOICE=<piper .onnx>  SPEED=1.15  FAKE_VOICE=1 (silent, timing guessed)
 #      OUT=<dir for mp4/srt> (default ./out)
 # Output: $OUT/<name>[_preview].mp4 and $OUT/<name>.srt, where <name> is
@@ -29,7 +29,7 @@ else
 fi
 
 echo "== 3/4 animation ($MODE)"
-if [ "$MODE" = "final" ]; then Q=(-qp); SUF=""; else Q=(-ql); SUF="_preview"; fi
+if [ "$MODE" = "final" ]; then Q=(-qp --fps 30); SUF=""; else Q=(-ql); SUF="_preview"; fi
 cd "$PART"
 rm -rf media
 TIMER=(); [ -x /usr/bin/time ] && TIMER=(/usr/bin/time -f "render: %E wall, %M KB peak")
@@ -39,5 +39,14 @@ VIDEO="$(find media/videos -name Part.mp4 | head -1)"
 echo "== 4/4 merge"
 ffmpeg -y -loglevel error -i "$VIDEO" -i narration.wav -c:v copy -c:a aac -b:a 192k -ar 48000 -ac 2 \
   -shortest "$OUT/$NAME$SUF.mp4"
+if [ "$MODE" = "final" ]; then
+  spec=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate \
+    -of csv=p=0 "$OUT/$NAME$SUF.mp4")
+  if [ "$spec" != "2560,1440,30/1" ]; then
+    echo "Expected 2560×1440 at 30 fps for $NAME, got ${spec:-no video stream}" >&2
+    exit 1
+  fi
+  echo "Verified $NAME: 2560×1440 at 30 fps"
+fi
 cp subtitles.srt "$OUT/$NAME.srt"
 echo "done: $OUT/$NAME$SUF.mp4"

@@ -1,0 +1,40 @@
+Pigeon needs about seven hundred and fifteen requests a second of capacity. Our server does three hundred. || We need ~715 requests/s. Our server does 300.
+The obvious fix: buy a bigger server. More cores, more memory. One click in the cloud.
+Episode one, part three. Just buy a bigger server? || Episode 1 · Part 3: Just buy a bigger server?
+This is called scaling up, or vertical scaling. Same one machine, just bigger.
+Right now we pay eight thousand rupees a month for four cores and sixteen gigabytes of memory. || Now: 4 cores, 16 GB, Rs 8,000 / month, 300 req/s
+The next size up has sixteen cores and sixty four gigabytes, for thirty two thousand. Four times the cores, four times the price. || Next: 16 cores, 64 GB, Rs 32,000 / month
+Pause. Four times the cores. How many requests a second do you expect now?
+Most people say twelve hundred. Four times three hundred. Let's measure.
+About eight hundred. Not twelve hundred. Where did the rest go? || We get ~800 req/s, not 1,200.
+Let's open one request again. Thirteen milliseconds of work. Most of it, any core can do at the same time as the others.
+But a small part must happen one at a time. Every request updates the same list of who's online, and only one core may touch it at once. || 1.2 ms must run one at a time (a shared list, behind a lock).
+That rule is called a lock. While one core holds it, the others wait at the door.
+Here's the catch. Only one request can be in that orange part at a time. And it takes one point two milliseconds.
+So no matter how many cores you add, at most one thousand divided by one point two, about eight hundred thirty three requests, get through each second. || 1,000 ms ÷ 1.2 ms ≈ 833 requests/s. Ever.
+This is called Amdahl's law. The part that can't run side by side sets the limit for the whole thing.
+Watch the curve. Four cores, three hundred. Sixteen cores, eight hundred. Sixty four cores, eight hundred thirty. It goes flat. || 4 cores: 300 · 16 cores: 800 · 64 cores: 830
+So more cores stop helping long before they stop costing. Look at the price for the same curve. || Price: Rs 8,000 → 32,000 → 1,28,000 / month
+Per request a second, you pay twenty seven rupees, then forty, then a hundred and fifty four. You pay more and more for less and less. || Rs per (req/s): 27 → 40 → 154
+Can you make the orange part smaller? Yes. Split the shared list into pieces, so different cores lock different pieces.
+That moves the ceiling up. But some shared part always stays. The ceiling never disappears.
+For today, sixteen cores is enough. Five hundred requests on eight hundred of capacity is about sixty two percent busy. Under seventy. || 500 ÷ 800 ≈ 62% busy. Under 70%.
+So we upgrade. And here's the first surprise. Resizing a cloud server means stopping it.
+Stop, change size, start again. About five minutes. For those five minutes, Pigeon is gone. || Stop → resize → start: ~5 min with Pigeon down.
+And that's not the only downtime. Every time you ship new code, the app restarts. Twenty seconds of errors.
+Two deploys a day is about four hours a year of errors, just from your own updates. || 20 s × 2 a day × 365 days ≈ 4 hours a year
+Then the machine itself. Disks die, power fails, the cloud moves your server. A good single server is up ninety nine point nine percent of the time. || A good single server: 99.9% up.
+That sounds great, until you do the math. Point one percent of a year is almost nine hours. || 0.1% of a year ≈ 8.8 hours down.
+With one server, every one of those hours, Pigeon is completely down. This is called a single point of failure.
+Now look ahead. At ten thousand users, that's two thousand five hundred requests a second. || 10,000 users → 2,500 requests/s
+No single machine with this code can do that. The ceiling is eight hundred thirty three, whatever you pay.
+So, is scaling up a bad idea? No. Honestly, it's usually the right first move.
+One machine is simple. No new moving parts, nothing to keep in sync. Many big sites ran for years on a few large machines.
+The cost is what we just saw: a ceiling you can't buy past, prices that outrun speed, and one machine that takes everything down with it.
+So here's the other way. Instead of one big server, run three small ones. Four cores each. || Instead: three small servers, 4 cores each.
+That's nine hundred requests a second, for twenty four thousand rupees. Cheaper than the big one, and faster. || 3 × 300 = 900 req/s for Rs 24,000 / month
+And if one dies, the other two keep going. That's called scaling out, or horizontal scaling. || scale out (horizontal)
+Recap. One, scaling up is simple, and often the right first step.
+Two, the part that runs one at a time sets a hard ceiling. That's Amdahl's law. Three, price grows faster than speed.
+Four, one machine means downtime for every resize, every deploy, and every failure.
+But three servers raise a new question. Your phone has one address. Which of the three servers does it talk to? That's part four. || Part 4: Many servers, one load balancer

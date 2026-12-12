@@ -1,6 +1,6 @@
-# On merge to main: render each changed part at 1440p60 and attach it to the
+# On merge to main: render each changed part at 1440p30 and attach it to the
 # episode's GitHub Release (tag ep01, ep02, ...). When every part of an
-# episode has a video, join them into epNN_full.mp4 + epNN_full.srt.
+# episode has a compatible video, join them into epNN_full.mp4 + epNN_full.srt.
 # Run it by hand (Actions -> render -> Run workflow) to re-render one part.
 name: render
 on:
@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - name: Render 1440p60
+      - name: Render 1440p30
         env:
           KIT_STRICT: "1"
         run: VOICE=~/piper/en_GB-cori-medium.onnx render/render_part.sh "${{ matrix.part }}" final
