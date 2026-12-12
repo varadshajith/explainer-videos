@@ -30,6 +30,10 @@ DETAIL = point(3.65, -1.95)
 
 
 class Part(EpisodeScene):
+    def blackout(self):
+        return Rectangle(width=13.8, height=7.03, fill_color=BG, fill_opacity=1,
+                         stroke_width=0).move_to(point(0, 0.24))
+
     def panel(self, rows, center=DETAIL, width=4.6):
         content = VGroup(*[mono(text, color, size) for text, color, size in rows])
         content.arrange(DOWN, buff=0.16, aligned_edge=LEFT)
@@ -147,8 +151,7 @@ class Part(EpisodeScene):
             for side in (-1, 1)
         ])
         title.add(rules)
-        cover = Rectangle(width=13.8, height=6.86, fill_color=BG, fill_opacity=1, stroke_width=0)
-        cover.move_to(point(0, 0.32))
+        cover = self.blackout()
         self.corner = mono("Episode 1 · Part 4", GREY, 16).move_to(point(-5.42, 3.42))
         self.pin(self.corner)
         cover.set_z_index(1)
@@ -712,8 +715,7 @@ class Part(EpisodeScene):
         return VGroup(badge(n, color), mono(text, color, 22)).arrange(RIGHT, buff=0.22)
 
     def b37(self):
-        self.recap_cover = Rectangle(width=13.7, height=6.23, stroke_width=0,
-                                     fill_color=BG, fill_opacity=1).move_to(point(0, -0.08))
+        self.recap_cover = self.blackout()
         self.recap_title = Text("Recap", font=SERIF, font_size=38, color=INK).move_to(point(0, 1.98))
         self.recap = VGroup(
             self.recap_row(1, "DNS · cached answers", PURPLE),
@@ -768,8 +770,7 @@ class Part(EpisodeScene):
         ])
 
     def b41(self):
-        cover = Rectangle(width=13.7, height=6.23, stroke_width=0, fill_color=BG, fill_opacity=1)
-        cover.move_to(point(0, -0.08))
+        cover = self.blackout()
         teaser = Text("Next · Part 5: How it knows a server died", font=SERIF, font_size=38, color=INK)
         self.seq([
             (lambda: FadeIn(cover), 0.48),
