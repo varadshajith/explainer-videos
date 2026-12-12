@@ -1,0 +1,67 @@
+# Voice test: read voicetest/lines.txt with several TTS engines on the free
+# CPU runner, so Varad can listen and pick the series voice.
+# Clips: Releases -> "voice-test" (playable on a phone) + the run's artifacts.
+name: voice-test
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["voicetest/**", ".github/workflows/voice-test.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: voice-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [piper, kokoro, qwen-custom, qwen-design]
+    env:
+      PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+    steps:
+      - uses: actions/checkout@v7
+      - name: System packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg espeak-ng sox libsox-dev time
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Python packages
+        run: |
+          pip install numpy soundfile
+          case "${{ matrix.engine }}" in
+            piper)  pip install piper-tts==1.9.1 ;;
+            kokoro) pip install -r voicetest/requirements-kokoro.txt ;;
+            qwen-*) pip install -r voicetest/requirements-qwen.txt ;;
+          esac
+      - name: Piper voice
+        if: matrix.engine == 'piper'
+        run: |
+          mkdir -p ~/piper
+          base=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/cori/medium
+          curl -sSfL -o ~/piper/en_GB-cori-medium.onnx "$base/en_GB-cori-medium.onnx"
+          curl -sSfL -o ~/piper/en_GB-cori-medium.onnx.json "$base/en_GB-cori-medium.onnx.json"
+      - name: Speak
+        run: /usr/bin/time -v python voicetest/run.py ${{ matrix.engine }} 2> >(tee time.log >&2)
+      - name: Peak RAM
+        if: always()
+        run: grep -E "Maximum resident|Elapsed" time.log || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voice-${{ matrix.engine }}
+          path: voicetest/out/
+      - name: Attach to release voice-test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view voice-test >/dev/null 2>&1 || \
+            gh release create voice-test --prerelease --title "Voice test" \
+              --notes "Same 5 lines from ep01 part 2, read by each voice. JSON files show speed."
+          gh release upload voice-test voicetest/out/* --clobber

@@ -10,3 +10,4 @@ subtitles.srt
 __pycache__/
 .venv/
 .ruff_cache/
+voicetest/out/

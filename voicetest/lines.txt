@@ -1,0 +1,5 @@
+Last time, two thousand people joined Pigeon. Every phone asks for new messages every four seconds.
+That picture is wrong. Here's the real one.
+Think of a supermarket checkout. When the cashier is almost never free, one big family makes everyone behind them wait.
+There's a simple rule for this. Wait in line equals the work time, times busy, divided by not busy.
+The overload causes retries, and the retries cause more overload. That's called a retry storm.
