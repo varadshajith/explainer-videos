@@ -2,7 +2,7 @@
 # Render one part: checks -> voice -> Manim -> FFmpeg merge.
 # Usage: render/render_part.sh <part dir> [preview|final]
 #   preview = 480p15 (fast, for PR checks)    final = 1440p30
-# Env: VOICE=<piper .onnx>  SPEED=1.15  FAKE_VOICE=1 (silent, timing guessed)
+# Env: VOICE=af_heart (Kokoro name) or <piper .onnx>  SPEED=1.2  FAKE_VOICE=1 (silent, timing guessed)
 #      OUT=<dir for mp4/srt> (default ./out)
 # Output: $OUT/<name>[_preview].mp4 and $OUT/<name>.srt, where <name> is
 #         ep01_part02 for episodes/ep01/part02.
@@ -10,7 +10,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PART="$(cd "$1" && pwd)"
 MODE="${2:-preview}"
-SPEED="${SPEED:-1.15}"
+SPEED="${SPEED:-1.2}"
+VOICE="${VOICE:-af_heart}"
 OUT="${OUT:-$ROOT/out}"
 mkdir -p "$OUT"
 NAME="$(basename "$(dirname "$PART")")_$(basename "$PART")"
@@ -24,8 +25,7 @@ echo "== 2/4 voice (speed $SPEED)"
 if [ "${FAKE_VOICE:-0}" = "1" ]; then
   python -m kit.voice "$PART" --fake
 else
-  : "${VOICE:?set VOICE to the piper .onnx file}"
-  python -m kit.voice "$PART" --voice "$VOICE" --speed "$SPEED"
+    python -m kit.voice "$PART" --voice "$VOICE" --speed "$SPEED"
 fi
 
 echo "== 3/4 animation ($MODE)"

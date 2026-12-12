@@ -10,7 +10,7 @@ from pathlib import Path
 
 MAX_WORDS_PER_LINE = 32
 MAX_MINUTES = 6.0
-WPS = 3.5  # cori at speed 1.15, roughly
+WPS = 3.0  # Kokoro af_heart at speed 1.2, measured
 
 BANNED_NAMES = {
     "MathTex": "needs LaTeX, use Text",

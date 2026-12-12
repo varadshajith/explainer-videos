@@ -27,6 +27,6 @@ issue (script) -> Codex PR (scene.py) -> check: 480p preview -> merge -> 1440p30
 ```bash
 sudo apt install libcairo2-dev libpango1.0-dev pkg-config ffmpeg
 python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-VOICE=~/.exocortex/models/piper/en_GB-cori-medium.onnx render/render_part.sh examples/part1 preview
+render/render_part.sh examples/part1 preview
 ```
-Voice: Piper `en_GB-cori-medium`, speed 1.15 (`SPEED=1.2` to change).
+Voice: Kokoro-82M `af_heart`, speed 1.2 (`VOICE=bf_emma SPEED=1.1` to change; a Piper `.onnx` path still works).
