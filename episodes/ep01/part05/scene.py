@@ -610,12 +610,12 @@ class Part(EpisodeScene):
         ])
 
     def recap_row(self, number, words, color, y):
-        row = VGroup(badge(number, color), mono(words, INK, 17)).arrange(RIGHT, buff=0.18)
-        return row.move_to(point(1.52, y), aligned_edge=LEFT)
+        row = VGroup(badge(number, color), mono(words, INK, 16)).arrange(RIGHT, buff=0.18)
+        return row.move_to(point(1.47, y), aligned_edge=LEFT)
 
     def b36(self):
-        panel = self.panel(5.32, 2.85, point(3.89, -1.23))
-        title = self.heading("Recap", 27, YELLOW, point(3.89, -0.16))
+        panel = self.panel(5.54, 2.85, point(3.93, -1.23))
+        title = self.heading("Recap", 27, YELLOW, point(3.93, -0.16))
         self.recap = VGroup(
             panel, title,
             self.recap_row(1, "Active · 3 fails out, 2 passes in", YELLOW, -0.67),
