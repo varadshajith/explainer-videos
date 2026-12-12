@@ -77,7 +77,10 @@ class Part(EpisodeScene):
         return rim, hand
 
     def recap(self, number, words, color, y):
-        item = VGroup(badge(number, color), label(words, INK, 25)).arrange(RIGHT, buff=0.18)
+        caption = label(words, INK, 25)
+        if caption.width > 5.6:
+            caption.scale_to_fit_width(5.6)
+        item = VGroup(badge(number, color), caption).arrange(RIGHT, buff=0.18)
         return item.move_to([0.05, y, 0], aligned_edge=LEFT)
 
     def lookup_meter(self, start):
@@ -615,8 +618,8 @@ class Part(EpisodeScene):
         ])
 
     def b37(self):
-        second = self.recap(2, "Sticky sessions · crashes log you out", ORANGE, 0.53)
-        third = self.recap(3, "Shared store · one lookup per request", PURPLE, -0.38)
+        second = self.recap(2, "Sticky sessions · crash → logout", ORANGE, 0.53)
+        third = self.recap(3, "Shared store · 1 lookup/request", PURPLE, -0.38)
         self.recap_rows.add(second, third)
         self.seq([
             (lambda: FadeIn(second, shift=RIGHT * 0.24), 0.74),
