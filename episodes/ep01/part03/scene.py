@@ -53,8 +53,10 @@ class Part(EpisodeScene):
         frame = panel(3.15, 0.94, color).move_to(PRICE)
         labels = VGroup(*[mono(text, color if i else INK, 17)
                           for i, text in enumerate(rows)])
-        labels.arrange(DOWN, buff=0.14).move_to(frame)
-        return VGroup(frame, labels)
+        labels.arrange(DOWN, buff=0.14)
+        if labels.width > frame.width - 0.32:
+            labels.scale_to_fit_width(frame.width - 0.32)
+        return VGroup(frame, labels.move_to(frame))
 
     def capacity_bar(self):
         bar = panel(3.25, 0.18).move_to(point(-4.7, 2.62))
@@ -245,9 +247,9 @@ class Part(EpisodeScene):
         ])
 
     def b10(self):
-        serial = mono("1.2 ms · one at a time", ORANGE, 17).move_to(point(2.38, -1.04))
         bend = self.serial_center + DOWN * 1.24
-        leader = trace([self.serial_center + DOWN * 0.38, bend, serial.get_left() + LEFT * 0.09], ORANGE)
+        serial = mono("1.2 ms · one at a time", ORANGE, 17).next_to(bend, RIGHT, buff=0.16)
+        leader = trace([self.serial_center + DOWN * 0.38, bend, serial.get_left() + LEFT * 0.06], ORANGE)
         shared = mono("online users", ORANGE, 16).move_to(point(4.33, 0.64))
         rows = VGroup(*[
             VGroup(Dot(point(3.64, y), radius=0.045, color=GREEN),
@@ -522,7 +524,6 @@ class Part(EpisodeScene):
     def b29(self):
         biggest = server("64 cores").stretch_to_fit_height(2.06).stretch(1.35, 0).move_to(SERVER)
         self.machine.save_state()
-        self.edges.save_state()
         self.seq([
             (lambda: [Transform(self.machine, biggest),
                       Transform(self.edges, self.stage_links(biggest).set_stroke(RED))], 0.85),
