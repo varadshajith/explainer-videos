@@ -186,7 +186,9 @@ class Part(EpisodeScene):
         upload = card("50 MB", ORANGE, 20)
         slot = self.nodes[1][2][0]
         self.seq([
-            (lambda: self.zoom_to(at(-1.22, 0.06), width=11.7), 0.7),
+            (lambda: [
+                self.zoom_to(at(-1.22, 0.06), width=11.7), FadeOut(self.db), FadeOut(self.db_routes),
+            ], 0.7),
             (lambda: self.travel(upload, self._source(), self._port(1) + at(-0.52, 0)), 0.8),
             (lambda: [upload.animate.move_to(slot).scale(0.24), self._slot(0), FadeIn(self.timer)], 0.55),
             (lambda: [FadeOut(upload), Transform(self.timer, self._timer(9))], 1.0),
@@ -199,7 +201,7 @@ class Part(EpisodeScene):
                 Indicate(self.nodes[1][2][1:], color=GREEN, scale_factor=1.08),
             ], 0.8),
             (lambda: Transform(self.timer, self._timer(8)), 1.0),
-            (lambda: self.zoom_reset(), 0.75),
+            (lambda: [self.zoom_reset(), FadeIn(self.db), FadeIn(self.db_routes)], 0.75),
         ])
 
     def b05(self):
