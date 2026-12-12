@@ -3,7 +3,7 @@ import numpy as np
 from manim import (
     DOWN, LEFT, RIGHT, UP, AnimationGroup, Arc, Circle, Create, DashedVMobject,
     Dot, FadeIn, FadeOut, Flash, GrowFromCenter, GrowFromEdge, Indicate, Line, MoveAlongPath,
-    Rectangle, RoundedRectangle, Succession, Text, Transform, UpdateFromAlphaFunc, ValueTracker, VGroup,
+    Rectangle, RoundedRectangle, Text, Transform, UpdateFromAlphaFunc, ValueTracker, VGroup,
     VMobject, Write, always_redraw, linear,
 )
 
@@ -21,7 +21,7 @@ def point(x, y):
 
 CROWD = point(-5.8, 0)
 BALANCER = point(-2.8, 0)
-SERVERS = (point(0.2, 1.8), point(0.2, 0), point(0.2, -1.8), point(0.2, -2.81))
+SERVERS = (point(0.2, 1.8), point(0.2, 0), point(0.2, -1.8), point(0.2, -2.77))
 DATABASE = point(5.0, 0)
 DNS = point(-2.8, 2.6)
 PUBLIC = "13.234.10.7"
@@ -51,12 +51,17 @@ class Part(EpisodeScene):
         """Give each packet its own path and remove it on arrival."""
         flights = []
         for text, color, points, arrival in routes:
-            packet = card(text, color, 13).set_z_index(4)
-            steps = [self.travel_path(packet, *points)]
-            if arrival:
-                steps.append(packet[0].animate.set_fill(arrival).build())
-            steps.append(FadeOut(packet, scale=0.5, run_time=0.22))
-            flights.append(Succession(*steps))
+            path = VMobject().set_points_as_corners(points)
+            packet = card(text, color, 13).move_to(points[0]).set_z_index(4).set_opacity(0)
+
+            def fly(mob, alpha, path=path, color=color, arrival=arrival):
+                distance = min(1, alpha / 0.73)
+                opacity = min(1, alpha / 0.07, (1 - alpha) / 0.12)
+                mob.move_to(path.point_from_proportion(distance))
+                mob.set_opacity(opacity)
+                mob[0].set_fill(arrival if arrival and distance == 1 else color, opacity=opacity)
+
+            flights.append(UpdateFromAlphaFunc(packet, fly, rate_func=linear, remover=True))
         return AnimationGroup(*flights, lag_ratio=0.44)
 
     def branch(self, index, label_text="req", color=YELLOW, arrival=None):
@@ -302,7 +307,7 @@ class Part(EpisodeScene):
         ])
 
     def b09(self):
-        border = Rectangle(width=10.47, height=5.73).move_to(point(1.29, -0.24))
+        border = Rectangle(width=10.47, height=5.81).move_to(point(1.29, -0.28))
         self.boundary = DashedVMobject(border, num_dashes=90).set_stroke(DIM, 2)
         field = Rectangle(
             width=border.width, height=border.height, stroke_width=0,
@@ -556,7 +561,8 @@ class Part(EpisodeScene):
     def b28(self):
         fourth = server("server 4").scale(0.34)
         fourth.shift(SERVERS[3] - fourth[0].get_center())
-        fourth[3].move_to(point(1.18, -2.71))
+        fourth.remove(fourth[3])
+        fourth.add(mono("server 4", BLUE, 13).move_to(point(1.18, -2.71)))
         self.srv.append(fourth)
         self.ips[3].move_to(point(1.4, -2.97))
         self.cpu4 = self.add_cpu_bar(fourth[0], self.cpu[3], text=False)
@@ -706,7 +712,7 @@ class Part(EpisodeScene):
         return VGroup(badge(n, color), mono(text, color, 22)).arrange(RIGHT, buff=0.22)
 
     def b37(self):
-        self.recap_cover = Rectangle(width=13.7, height=6.05, stroke_width=0,
+        self.recap_cover = Rectangle(width=13.7, height=6.23, stroke_width=0,
                                      fill_color=BG, fill_opacity=1).move_to(point(0, -0.08))
         self.recap_title = Text("Recap", font=SERIF, font_size=38, color=INK).move_to(point(0, 1.98))
         self.recap = VGroup(
@@ -762,7 +768,7 @@ class Part(EpisodeScene):
         ])
 
     def b41(self):
-        cover = Rectangle(width=13.7, height=6.05, stroke_width=0, fill_color=BG, fill_opacity=1)
+        cover = Rectangle(width=13.7, height=6.23, stroke_width=0, fill_color=BG, fill_opacity=1)
         cover.move_to(point(0, -0.08))
         teaser = Text("Next · Part 5: How it knows a server died", font=SERIF, font_size=38, color=INK)
         self.seq([
