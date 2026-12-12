@@ -21,6 +21,9 @@ HERE = Path(__file__).parent
 OUT = HERE / "out"
 LINES = [x.strip() for x in (HERE / "lines.txt").read_text().splitlines() if x.strip()]
 GAP_S = 0.3
+SPEED = 1.4          # Varad liked the clips at 1.4x
+RELAXED = (" Relaxed and conversational, slightly fast, words flow together naturally, "
+           "no over-enunciation, no stressing every word.")
 
 NARRATOR = ("A calm, warm male teacher in his thirties explaining a technical idea to a "
             "friend. Clear, natural pace, gentle emphasis on numbers, no drama.")
@@ -42,14 +45,14 @@ def piper():
 def kokoro():
     from kokoro import KPipeline
     pipes = {"a": KPipeline(lang_code="a"), "b": KPipeline(lang_code="b")}
-    for v in ["af_heart", "af_bella", "am_michael", "am_fenrir", "bf_emma", "bm_george", "bm_fable"]:
+    for v in ["af_heart", "af_bella", "bf_emma", "bf_isabella", "bf_alice", "bf_lily"]:
         p = pipes[v[0]]
 
         def say(text, p=p, v=v):
-            parts = [audio.numpy() for _, _, audio in p(text, voice=v, speed=1.0)]
+            parts = [audio.numpy() for _, _, audio in p(text, voice=v, speed=SPEED)]
             return np.concatenate(parts), 24000
 
-        yield v, say
+        yield f"{v}-{SPEED}", say
 
 
 def _qwen(name):
@@ -65,18 +68,19 @@ def qwen_custom():
     for spk in ["Serena", "Vivian"]:
         def say(text, spk=spk):
             wavs, sr = m.generate_custom_voice(text=text, language="English", speaker=spk,
-                                               instruct="Speak natural English like a calm, clear teacher explaining an idea.")
+                                               instruct="Speak natural English like a calm teacher explaining an idea." + RELAXED)
             return np.asarray(wavs[0], dtype=np.float32), sr
 
         yield spk, say
 
 
 FEMALE = {
+    "british-f": ("A classy young British woman, native southern English accent, smooth and "
+                  "warm, explaining a technical idea to a friend with quiet confidence."),
     "teacher-f": ("A warm, friendly young woman in her twenties explaining a technical idea "
-                  "to a friend. Clear, natural pace, light smile in the voice, gentle emphasis "
-                  "on numbers, no drama."),
+                  "to a friend, light smile in the voice."),
     "narrator-f": ("A confident female documentary narrator with a smooth, rich mid-range "
-                   "voice. Calm, steady pace, crisp diction, engaging but not theatrical."),
+                   "voice, engaging but not theatrical."),
 }
 
 
@@ -84,7 +88,7 @@ def qwen_design():
     m = _qwen("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign")
     for name, desc in FEMALE.items():
         def say(text, desc=desc):
-            wavs, sr = m.generate_voice_design(text=text, language="English", instruct=desc)
+            wavs, sr = m.generate_voice_design(text=text, language="English", instruct=desc + RELAXED)
             return np.asarray(wavs[0], dtype=np.float32), sr
 
         yield name, say
@@ -107,11 +111,13 @@ def main():
             clips += [audio.astype(np.float32), np.zeros(int(GAP_S * sr), np.float32)]
         compute_s = time.time() - t0
         audio = np.concatenate(clips)
-        audio_s = len(audio) / sr
+        audio_s = len(audio) / sr / (SPEED if engine.startswith("qwen") else 1)
         wav = OUT / f"{engine}-{voice}.wav"
         sf.write(wav, audio, sr)
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-b:a", "128k",
-                        str(wav.with_suffix(".mp3"))], check=True)
+        tempo = [] if engine in ("kokoro", "piper") else ["-af", f"atempo={SPEED}"]
+        mp3 = wav.with_suffix(".mp3") if not tempo else wav.with_name(f"{wav.stem}-{SPEED}.mp3")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), *tempo,
+                        "-b:a", "128k", str(mp3)], check=True)
         wav.unlink()
         report[voice] = {"audio_s": round(audio_s, 1), "compute_s": round(compute_s, 1),
                          "load_s": round(load_s, 1), "rtf": round(compute_s / audio_s, 2),

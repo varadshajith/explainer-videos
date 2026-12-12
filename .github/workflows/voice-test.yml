@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: ${{ fromJSON(github.event_name == 'pull_request' && '["qwen-custom","qwen-design"]' || '["piper","kokoro","qwen-custom","qwen-design"]') }}
+        engine: ${{ fromJSON(github.event_name == 'pull_request' && '["kokoro","qwen-custom","qwen-design"]' || '["piper","kokoro","qwen-custom","qwen-design"]') }}
     env:
       PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
     steps:
